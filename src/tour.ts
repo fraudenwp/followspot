@@ -1,14 +1,36 @@
 import { Spring, type SpringConfig } from "./spring.ts";
 
 export type Side = "bottom" | "top" | "right" | "left";
+/** Which edges of the card and the light line up. "start" is left or top. */
+export type Align = "start" | "center" | "end";
+/** A CSS selector, an element, a function that finds one, or a React ref. */
+export type Target = string | Element | (() => Element | null | undefined) | { readonly current: Element | null };
+export type EndReason = "done" | "skip" | "close" | "escape" | "outside";
 
-/** Where a step points. What the card says is up to the renderer. */
+/** Where a step points and how it behaves. What the card says is up to the renderer. */
 export interface Anchor {
-  /** CSS selector. Leave out for a centred card with no light. */
-  target?: string;
+  /** Leave out for a centred card with no light. */
+  target?: Target;
   side?: Side;
+  align?: Align;
   /** Path of the page the target lives on, as the address bar shows it. Needs `navigate`. */
   route?: string;
+  /** Space between the target and the edge of the light. Default 8. */
+  padding?: number;
+  /** Corner radius of the light. Follows the target's own corners by default. */
+  radius?: number;
+  /** Set to false to block clicks on the lit element. */
+  interactive?: boolean;
+  /** DOM event on the target that moves the tour on, such as "click". Replaces the Next button. */
+  advanceOn?: string;
+  /** Runs before the target is looked up, for example to open a menu. A promise is waited for. */
+  before?: () => unknown;
+  /** Runs when the step is left in any way, to undo what `before` did. */
+  after?: () => void;
+  /** Skip the step when its target is not there, instead of showing a centred card. */
+  optional?: boolean;
+  /** Milliseconds to wait for this target. Defaults to the tour's `wait`, or 500 for an optional step. */
+  wait?: number;
 }
 
 export interface Step extends Anchor {
@@ -24,12 +46,29 @@ export interface TourState {
 
 /** x and y are the centre, in viewport pixels. */
 interface Box { x: number; y: number; w: number; h: number; r: number }
+type Axis = "x" | "y";
+
+/** One stay at a step, from the request to go there until it is left. */
+interface Visit {
+  i: number;
+  dir: number;
+  phase: "route" | "before" | "target";
+  until: number;
+  /** Path when the visit began. Empty turns redirect detection off. */
+  from: string;
+  /** `before` ran, so `after` is owed. */
+  began: boolean;
+  work?: Promise<unknown>;
+}
 
 const KEYS = ["x", "y", "w", "h", "r"] as const;
+const AXES = ["x", "y"] as const;
 const PAD = 8;
 const GAP = 16;
 const EDGE = 16;
 const CARD_WIDTH = 328;
+const MAX_DOTS = 8;
+const FOCUSABLE = "a[href], button, input, select, textarea, summary, [contenteditable], [tabindex]";
 const CARD: SpringConfig = { response: 0.62, bounce: 0.14 };
 const SIZE: SpringConfig = { response: 0.5, bounce: 0.18 };
 const FADE: SpringConfig = { response: 0.5, bounce: 0 };
@@ -42,6 +81,11 @@ export interface Labels {
   next?: string;
   back?: string;
   done?: string;
+  skip?: string;
+  /** Read out for the close button. */
+  close?: string;
+  /** Text progress. Default "2 of 6". */
+  progress?: (current: number, total: number) => string;
 }
 
 /** Empty elements inside the card, to be filled by the renderer. `body` is all of it in custom mode. */
@@ -56,24 +100,39 @@ export interface TourOptions<S extends Anchor = Step> {
   navigate?: (route: string) => void;
   labels?: Labels;
   onChange?: (state: TourState) => void;
+  /** Runs each time another step is shown. `previous` is -1 for the first one. */
+  onStepChange?: (change: { index: number; previous: number }) => void;
   /** Runs once when the tour closes. `completed` is false if the user left early. */
-  onEnd?: (result: { completed: boolean; index: number }) => void;
+  onEnd?: (result: { completed: boolean; index: number; reason: EndReason }) => void;
   /** Fills the card. The returned function runs when that content has left. */
   render?: (slot: Slot, index: number) => () => void;
   /** Leave out the built-in title, dots and buttons. `render` draws the whole card. */
   custom?: boolean;
   /** Milliseconds to wait for a target that is not on the page yet. Default 3000. */
   wait?: number;
+  /** Set to false to take away the close button, Skip and Escape. `skip()` and `end()` still work. */
+  closable?: boolean;
+  /** What a click on the dark area does. Default "ignore". */
+  outside?: "close" | "next" | "ignore";
+  /** Default is dots, or text when there are more than eight steps. */
+  progress?: "dots" | "text" | "none";
+  /** Set to false to ignore the arrow keys and Escape. */
+  keyboard?: boolean;
+  /** Defaults for every step. */
+  padding?: number;
+  radius?: number;
   /** Playback rate, for debugging the motion. */
   speed?: number;
 }
 
 export interface Tour {
   /** Pass the element that opens the tour, so the light can grow out of it and return to it. */
-  start(from?: Element | null): void;
+  start(from?: Element | null, index?: number): void;
   next(): void;
   prev(): void;
   goTo(index: number): void;
+  /** Closes the tour and reports "skip" as the reason. */
+  skip(): void;
   end(): void;
   /** Removes everything at once, without the closing motion. */
   destroy(): void;
@@ -81,8 +140,15 @@ export interface Tour {
 }
 
 const isReady = (node: Element) => node.isConnected && node.getClientRects().length > 0;
-/** First visible match, so a hidden mobile or desktop twin does not win. */
-const find = (selector: string) => [...document.querySelectorAll(selector)].find(isReady) ?? null;
+/** For a selector, the first visible match, so a hidden mobile or desktop twin does not win. */
+function find(target: Target): Element | null {
+  if (typeof target === "string") return [...document.querySelectorAll(target)].find(isReady) ?? null;
+  const node = typeof target === "function" ? target() : "nodeType" in target ? target : target.current;
+  return node && isReady(node) ? node : null;
+}
+
+const offset = (s: Element, a: Axis) => (a === "x" ? s.scrollLeft : s.scrollTop);
+const scrollTo = (s: Element, a: Axis, v: number) => s.scrollTo({ [a === "x" ? "left" : "top"]: v, behavior: "instant" });
 
 const path = (url: string) => new URL(url, location.href).pathname.replace(/\/$/, "");
 
@@ -99,7 +165,7 @@ export function createTour(options: TourOptions): Tour;
 export function createTour<S extends Anchor>(options: TourOptions<S> & Required<Pick<TourOptions, "render">>): Tour;
 export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   let speed = options.speed ?? 1;
-  const patience = () => options.wait ?? 3000;
+  const patience = (step?: Anchor) => step?.wait ?? (step?.optional ? 500 : (options.wait ?? 3000));
   /** Routes can end up on another path (base path, locale, redirect). Remembers where. */
   const landed = new Map<string, string>();
   // Every light spring holds the distance to the live target, not a screen position.
@@ -109,20 +175,26 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   const card = { x: new Spring(), y: new Spring(), w: new Spring(), h: new Spring() };
   const dim = new Spring();
   const shown = new Spring();
-  const scrolls = new Map<Element, { pos: Spring; to: number }>();
+  const scrolls: Record<Axis, Map<Element, { pos: Spring; to: number }>> = { x: new Map(), y: new Map() };
+  /** Scrollers whose snapping is off while we move them, with the inline style to put back. */
+  const snaps = new Map<Element, string>();
 
   let index = 0;
   /** Step whose text is in the card, -1 before the first one appears. */
   let showing = -1;
-  let pending: { i: number; until: number; from: string } | null = null;
+  /** The step on its way in, or the current one while its lost target is looked up again. */
+  let pending: Visit | null = null;
+  let visit: Visit | null = null;
+  let unhook = () => {};
   let el: Element | null = null;
-  let chain: Element[] = [];
+  let shape: { pad: number; radius?: number } = { pad: PAD };
+  let chain: Record<Axis, Element[]> = { x: [], y: [] };
   let origin: Element | null = null;
   let closing = false;
   let raf = 0;
   let last = 0;
   let move: SpringConfig = { response: 0.55, bounce: 0 };
-  let seen: { box: Box; scroll: number } | null = null;
+  let seen: { box: Box; scroll: Record<Axis, number> } | null = null;
   let spot: { x: number; y: number; side: Side | null } | null = null;
   let absorbCard = false;
   let cardHeight = 0;
@@ -132,86 +204,131 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   const cardWidth = () => Math.min(CARD_WIDTH, innerWidth - EDGE * 2);
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
+  const shapeOf = (step?: Anchor) => ({ pad: step?.padding ?? options.padding ?? PAD, radius: step?.radius ?? options.radius });
+
   function boxOf(node: Element | null): Box {
     if (!node) return { x: innerWidth / 2, y: innerHeight / 2, w: 0, h: 0, r: 0 };
     const b = node.getBoundingClientRect();
-    const w = b.width + PAD * 2;
-    const h = b.height + PAD * 2;
+    const w = b.width + shape.pad * 2;
+    const h = b.height + shape.pad * 2;
     const css = getComputedStyle(node).borderTopLeftRadius;
     const own = css.endsWith("%") ? (parseFloat(css) / 100) * Math.min(b.width, b.height) : parseFloat(css) || 0;
-    return { x: b.left + b.width / 2, y: b.top + b.height / 2, w, h, r: Math.min(own + PAD, w / 2, h / 2) };
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2, w, h, r: Math.min(shape.radius ?? own + shape.pad, w / 2, h / 2) };
   }
 
   /** Box of the current target. A target that left the page keeps its last known box. */
   const currentBox = () => (el && !isReady(el) && seen ? seen.box : boxOf(el));
 
-  /** Scrollable ancestors, inner to outer. Ends at a fixed ancestor. */
-  function scrollChain(node: Element | null): Element[] {
+  /** Ancestors that scroll along the axis, inner to outer. Ends at a fixed ancestor. */
+  function scrollChain(node: Element | null, a: Axis): Element[] {
+    if (!node) return [];
     const out: Element[] = [];
     const root = document.scrollingElement!;
-    for (let n = node; n && n !== root && n !== document.body; n = n.parentElement) {
+    for (let n: Element | null = node; n && n !== root && n !== document.body; n = n.parentElement) {
       const css = getComputedStyle(n);
-      if (n !== node && /auto|scroll/.test(css.overflowY) && n.scrollHeight > n.clientHeight) out.push(n);
+      const more = a === "x" ? n.scrollWidth > n.clientWidth : n.scrollHeight > n.clientHeight;
+      if (n !== node && more && /auto|scroll/.test(a === "x" ? css.overflowX : css.overflowY)) out.push(n);
       if (css.position === "fixed") return out;
     }
-    return node ? [...out, root] : out;
+    // Pages often hide sideways overflow on purpose. Scrolling there would reveal it.
+    const cut = a === "x" && [root, document.body].some((n) => /hidden|clip/.test(getComputedStyle(n).overflowX));
+    return cut ? out : [...out, root];
   }
 
-  const scrollSpeed = () => chain.reduce((v, s) => v - (scrolls.get(s)?.pos.velocity ?? 0), 0);
-  const scrollSum = () => chain.reduce((v, s) => v + s.scrollTop, 0);
+  const scrollSpeed = (a: Axis) => chain[a].reduce((v, s) => v - (scrolls[a].get(s)?.pos.velocity ?? 0), 0);
+  const scrollSum = () => {
+    const sum = (a: Axis) => chain[a].reduce((v, s) => v + offset(s, a), 0);
+    return { x: sum("x"), y: sum("y") };
+  };
   /** How far the target still has to travel because of our own scrolling. */
-  const scrollLeft = () => chain.reduce((v, s) => v - ((scrolls.get(s)?.to ?? s.scrollTop) - s.scrollTop), 0);
+  const scrollRest = (a: Axis) => chain[a].reduce((v, s) => v - ((scrolls[a].get(s)?.to ?? offset(s, a)) - offset(s, a)), 0);
 
-  // Vertical only for now. Horizontal scrollers need the same treatment with scrollLeft.
+  /** Where the browser would really stop, given scroll snapping. Snapping stays off until we arrive. */
+  function snapped(s: Element, a: Axis, to: number): number {
+    const { style } = s as HTMLElement;
+    const own = snaps.get(s) ?? style.scrollSnapType;
+    const pos = offset(s, a);
+    style.scrollSnapType = own;
+    if (getComputedStyle(s).scrollSnapType === "none") return to;
+    scrollTo(s, a, to);
+    const end = offset(s, a);
+    snaps.set(s, own);
+    style.scrollSnapType = "none";
+    scrollTo(s, a, pos);
+    return end;
+  }
+
+  function restoreSnap() {
+    for (const [s, own] of snaps) {
+      if (AXES.some((a) => scrolls[a].has(s))) continue;
+      (s as HTMLElement).style.scrollSnapType = own;
+      snaps.delete(s);
+    }
+  }
+
   function planScroll(): number {
     const box = boxOf(el);
     const root = document.scrollingElement;
-    let shift = 0;
     let far = 0;
-    for (const s of chain) {
-      const view = s === root ? { top: 0, bottom: innerHeight } : s.getBoundingClientRect();
-      const margin = s === root ? 96 : 20;
-      const running = scrolls.get(s);
-      let to = running?.to ?? s.scrollTop;
-      const top = box.y - box.h / 2 + shift - (to - s.scrollTop);
-      const room = view.bottom - view.top;
-      if (top < view.top + margin || top + box.h > view.bottom - margin) {
-        const fits = box.h + margin * 2 <= room;
-        const wanted = view.top + (fits ? (room - box.h) * 0.42 : margin);
-        to = clamp(to + top - wanted, 0, s.scrollHeight - s.clientHeight);
-        if (running) running.to = to;
-        else if (Math.abs(to - s.scrollTop) > 1) scrolls.set(s, { pos: new Spring(s.scrollTop), to });
+    for (const a of AXES) {
+      const size = a === "x" ? box.w : box.h;
+      let shift = 0;
+      for (const s of chain[a]) {
+        const b = s.getBoundingClientRect();
+        const [start, end] = s === root ? [0, a === "x" ? innerWidth : innerHeight] : a === "x" ? [b.left, b.right] : [b.top, b.bottom];
+        const margin = s === root && a === "y" ? 96 : 20;
+        // Sideways, only a target that is really cut off is worth moving things for.
+        const slack = a === "x" ? -shape.pad - 1 : margin;
+        const rtl = a === "x" && getComputedStyle(s).direction === "rtl";
+        const range = a === "x" ? s.scrollWidth - s.clientWidth : s.scrollHeight - s.clientHeight;
+        const pos = offset(s, a);
+        const running = scrolls[a].get(s);
+        let to = running?.to ?? pos;
+        const at = box[a] - size / 2 + shift - (to - pos);
+        if (at < start + slack || at + size > end - slack) {
+          const room = end - start;
+          const fits = size + margin * 2 <= room;
+          const wanted = fits ? start + (room - size) * (a === "x" ? 0.5 : 0.42) : rtl ? end - margin - size : start + margin;
+          to = snapped(s, a, clamp(to + at - wanted, rtl ? -range : 0, rtl ? 0 : range));
+          if (running) running.to = to;
+          else if (Math.abs(to - pos) > 1) scrolls[a].set(s, { pos: new Spring(pos), to });
+        }
+        shift -= to - pos;
+        far = Math.max(far, Math.abs(to - pos));
       }
-      shift -= to - s.scrollTop;
-      far = Math.max(far, Math.abs(to - s.scrollTop));
     }
+    restoreSnap();
     return far;
   }
 
   function stopScrolling() {
-    if (!scrolls.size) return;
-    light.y.velocity += scrollSpeed();
-    scrolls.clear();
-    absorbCard = true;
+    for (const a of AXES) {
+      if (!scrolls[a].size) continue;
+      light[a].velocity += scrollSpeed(a);
+      scrolls[a].clear();
+      absorbCard = true;
+    }
+    restoreSnap();
   }
 
   /** Re-anchors the light to another element without moving it or losing its speed. */
-  function anchor(next: Element | null) {
+  function anchor(next: Element | null, step?: Anchor) {
     const now = currentBox();
-    const oldSpeed = scrollSpeed();
+    const oldSpeed = { x: scrollSpeed("x"), y: scrollSpeed("y") };
     el = next;
-    chain = scrollChain(next);
+    shape = shapeOf(step);
+    chain = { x: scrollChain(next, "x"), y: scrollChain(next, "y") };
     const far = closing ? 0 : planScroll();
     const box = boxOf(el);
     for (const k of KEYS) light[k].value += now[k] - box[k];
-    light.y.velocity += oldSpeed - scrollSpeed();
+    for (const a of AXES) light[a].velocity += oldSpeed[a] - scrollSpeed(a);
     const travel = Math.max(far, Math.hypot(light.x.value, light.y.value));
     move = { response: 0.5 + Math.min(0.35, travel / 5000), bounce: far ? 0 : 0.14 };
     seen = { box, scroll: scrollSum() };
     absorbCard = true;
     if (calm()) {
       for (const k of KEYS) Object.assign(light[k], { value: 0, velocity: 0 });
-      for (const s of scrolls.values()) s.pos.value = s.to;
+      for (const a of AXES) for (const s of scrolls[a].values()) s.pos.value = s.to;
     }
   }
 
@@ -226,14 +343,16 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       right: innerWidth - (box.x + box.w / 2) - w,
       left: box.x - box.w / 2 - w,
     };
-    const order = [spot?.side, options.steps[index]?.side, "bottom", "top", "right", "left"] as const;
+    const step = options.steps[index];
+    const order = [spot?.side, step?.side, "bottom", "top", "right", "left"] as const;
     const side = order.find((s) => s && room[s] >= GAP + EDGE);
     if (!side) return { ...mid, y: innerHeight - h / 2 - EDGE };
     const out = { bottom: [0, 1], top: [0, -1], right: [1, 0], left: [-1, 0] }[side] as [number, number];
+    const line = { start: -1, center: 0, end: 1 }[step?.align ?? "center"];
     return {
       side,
-      x: clamp(box.x + out[0] * (box.w / 2 + GAP + w / 2), EDGE + w / 2, innerWidth - EDGE - w / 2),
-      y: clamp(box.y + out[1] * (box.h / 2 + GAP + h / 2), EDGE + h / 2, innerHeight - EDGE - h / 2),
+      x: clamp(box.x + out[0] * (box.w / 2 + GAP + w / 2) + (out[1] && line) * (box.w - w) / 2, EDGE + w / 2, innerWidth - EDGE - w / 2),
+      y: clamp(box.y + out[1] * (box.h / 2 + GAP + h / 2) + (out[0] && line) * (box.h - h) / 2, EDGE + h / 2, innerHeight - EDGE - h / 2),
     };
   }
 
@@ -244,16 +363,21 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     if (!ui) return;
 
     // Frameworks replace nodes on re-render, so a lost target is looked up again.
-    if (!pending && !closing && el && !isReady(el)) pending = { i: index, until: now + patience(), from: path("") };
-    if (pending && (locate(pending.i) !== undefined || now > pending.until)) goTo(pending.i, true);
+    if (visit && !pending && !closing && el && !isReady(el)) {
+      pending = Object.assign(visit, { phase: "target" as const, until: now + patience(), from: "" });
+    }
+    advance();
     if (!ui) return;
 
-    for (const [s, m] of scrolls) {
-      m.pos.step(m.to, dt, move);
-      const done = Math.abs(m.pos.value - m.to) < 0.3 && Math.abs(m.pos.velocity) < 5;
-      s.scrollTo({ top: done ? m.to : m.pos.value, behavior: "instant" });
-      if (done) scrolls.delete(s);
+    for (const a of AXES) {
+      for (const [s, m] of scrolls[a]) {
+        m.pos.step(m.to, dt, move);
+        const done = Math.abs(m.pos.value - m.to) < 0.3 && Math.abs(m.pos.velocity) < 5;
+        scrollTo(s, a, done ? m.to : m.pos.value);
+        if (done) scrolls[a].delete(s);
+      }
     }
+    restoreSnap();
 
     const box = currentBox();
     const scroll = scrollSum();
@@ -262,7 +386,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       // Sticky targets move in the content but not on screen, so both have to change.
       for (const k of KEYS) {
         const onScreen = box[k] - seen.box[k];
-        const inContent = k === "y" ? onScreen + scroll - seen.scroll : onScreen;
+        const inContent = k === "x" || k === "y" ? onScreen + scroll[k] - seen.scroll[k] : onScreen;
         const jump = Math.abs(onScreen) < Math.abs(inContent) ? onScreen : inContent;
         if (Math.abs(jump) > 2) {
           light[k].value -= jump;
@@ -282,8 +406,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     for (const k of KEYS) hole[k] += light[k].value;
     // Fast travel stretches the light along its path, like a real beam being swung.
     // Only the light's own speed counts, so it stays put when the user scrolls.
-    const vx = calm() ? 0 : light.x.velocity;
-    const vy = calm() ? 0 : light.y.velocity + scrollSpeed();
+    const vx = calm() ? 0 : light.x.velocity + scrollSpeed("x");
+    const vy = calm() ? 0 : light.y.velocity + scrollSpeed("y");
     const sx = Math.min(Math.abs(vx) * 0.03, 56);
     const sy = Math.min(Math.abs(vy) * 0.03, 56);
     hole.x -= (Math.sign(vx) * sx) / 2;
@@ -294,7 +418,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
 
     const at = closing
       ? { x: el ? box.x : (spot?.x ?? 0), y: el ? box.y : (spot?.y ?? 0), side: null }
-      : place({ ...box, y: box.y + scrollLeft() });
+      : place({ ...box, x: box.x + scrollRest("x"), y: box.y + scrollRest("y") });
     if (spot && (absorbCard || at.side !== spot.side)) {
       card.x.value += spot.x - at.x;
       card.y.value += spot.y - at.y;
@@ -315,77 +439,146 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     if (!route || !options.navigate) return true;
     const here = path("");
     if (here === path(route) || here === landed.get(route)) return true;
-    if (!pending || pending.from === here) return false;
+    if (!pending?.from || pending.from === here) return false;
     landed.set(route, here);
     return true;
   }
 
-  /** The step's element, null if it has none by design, undefined if it is not there yet. */
-  function locate(i: number): Element | null | undefined {
-    const step = options.steps[i];
-    if (!step) return null;
-    if (!onRoute(step.route)) return undefined;
-    return step.target ? (find(step.target) ?? undefined) : null;
+  /** Runs what the step wants done when it is left. Waits for its `before` to finish first. */
+  function leave(v: Visit | null) {
+    if (!v?.began) return;
+    v.began = false;
+    const undo = () => {
+      try {
+        options.steps[v.i]?.after?.();
+      } catch (e) {
+        console.error(e);
+      }
+    };
+    if (v.work) v.work.then(undo);
+    else undo();
   }
 
-  function goTo(i: number, giveUp = false) {
+  /** `from` is the path the app itself is already leaving, so `navigate` is not needed. */
+  function goTo(i: number, dir = Math.sign(i - index) || 1, from?: string) {
     if (!ui || closing || i < 0) return;
-    if (i >= options.steps.length) return end(true);
+    if (i >= options.steps.length) return end("done");
     const step = options.steps[i]!;
-    if (!giveUp) {
-      if (pending?.i === i) return;
-      pending = null;
-      if (!onRoute(step.route)) {
-        pending = { i, until: performance.now() + patience(), from: path("") };
-        ui.busy(true);
-        return options.navigate!(step.route!);
+    if (pending ? pending.i === i : visit?.i === i && (el || !step.target)) return;
+    const old = [pending, visit];
+    const next: Visit = { i, dir, phase: "route", until: performance.now() + patience(), from: from ?? path(""), began: false };
+    pending = next;
+    old.forEach(leave);
+    if (pending !== next) return;
+    if (from === undefined && !onRoute(step.route)) options.navigate!(step.route!);
+    advance();
+    if (pending === next) ui?.busy(true);
+  }
+
+  /** Takes the pending step as far as it can go right now: route, then `before`, then target. */
+  function advance() {
+    const p = pending;
+    const step = p && options.steps[p.i];
+    if (!p || !step || p.phase === "before") return;
+    if (p.phase === "route") {
+      if (!onRoute(step.route)) return performance.now() > p.until ? giveUp(p, step) : undefined;
+      p.phase = "before";
+      p.began = true;
+      const look = () => Object.assign(p, { phase: "target", until: performance.now() + patience(step), work: undefined });
+      let work: unknown;
+      try {
+        work = step.before?.();
+      } catch (e) {
+        console.error(e);
       }
-    }
-    const node = locate(i);
-    if (node === undefined) {
-      if (!giveUp) {
-        pending = { i, until: performance.now() + patience(), from: path("") };
-        ui.busy(true);
+      if (typeof (work as PromiseLike<unknown> | undefined)?.then === "function") {
+        p.work = Promise.resolve(work).catch(console.error).then(look);
         return;
       }
-      console.warn(`[followspot] "${step.target ?? step.route}" never appeared, showing the step without a light.`);
+      look();
+      if (pending !== p) return;
     }
-    pending = null;
-    ui.busy(false);
+    if (!step.target) return settle(p, null);
+    const node = onRoute(step.route) ? find(step.target) : null;
+    if (node) settle(p, node);
+    else if (performance.now() > p.until) giveUp(p, step);
+  }
+
+  function giveUp(p: Visit, step: S) {
+    // The current step stays even if its target went away.
+    if (step.optional && p !== visit) {
+      const i = p.i + p.dir;
+      return i < 0 ? goTo(index) : goTo(i, p.dir);
+    }
+    console.warn(`[followspot] The target of step ${p.i + 1} never appeared, showing it without a light.`, step.target ?? step.route);
+    settle(p, null);
+  }
+
+  function settle(p: Visit, node: Element | null) {
+    const { i } = p;
+    const step = options.steps[i]!;
+    const previous = showing;
     const dir = Math.sign(i - index);
+    // Focus on a target that is no longer lit would be stuck behind the dark. Safari
+    // does not focus a clicked button at all, which leaves it on the body.
+    const active = document.activeElement;
+    const stranded = showing >= 0 && el !== node && (!active || active === document.body || !!el?.contains(active));
+    pending = null;
+    visit = p;
     index = i;
+    ui!.busy(false);
     if (showing < 0) {
       const birth = currentBox();
       spot = { x: birth.x, y: birth.y, side: null };
       for (const s of [card.x, card.y]) Object.assign(s, { value: 0, velocity: 0 });
     }
     spot = spot && { ...spot, side: null };
-    anchor(node ?? null);
-    if (showing !== i) cardHeight = ui.show(i, dir);
+    anchor(node, step);
+    if (showing !== i) cardHeight = ui!.show(i, dir);
+    ui!.arm(step.interactive === false, !!(node && step.advanceOn));
+    hook(p, node, step.advanceOn);
     if (showing < 0) {
       Object.assign(card.w, { value: cardWidth(), velocity: 0 });
       Object.assign(card.h, { value: cardHeight, velocity: 0 });
-      ui.focus();
     }
+    if (showing < 0 || stranded) ui!.focus();
     if (showing !== i) {
       showing = i;
       options.onChange?.({ active: true, index: i });
+      options.onStepChange?.({ index: i, previous });
     }
   }
 
-  function start(from: Element | null = null) {
+  function hook(p: Visit, node: Element | null, type?: string) {
+    unhook();
+    unhook = () => {};
+    if (!node || !type) return;
+    const on = (e: Event) => {
+      const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
+      const route = options.steps[p.i + 1]?.route;
+      const from = link && route && path(link.href) === path(route) ? path("") : undefined;
+      // Give the app's own handlers a chance to run first.
+      setTimeout(() => visit === p && index === p.i && goTo(p.i + 1, 1, from));
+    };
+    // Capture also catches events that do not bubble, such as focus on an inner input.
+    node.addEventListener(type, on, true);
+    unhook = () => node.removeEventListener(type, on, true);
+  }
+
+  function start(from: Element | null = null, at = 0) {
     if (!options.steps.length) return;
+    const first = clamp(at, 0, options.steps.length - 1);
     if (ui) {
       const revived = closing;
       closing = false;
-      goTo(0);
+      goTo(first);
       if (showing >= 0) ui.focus();
       if (revived) options.onChange?.({ active: true, index: showing });
       return;
     }
     origin = from;
     closing = false;
-    index = 0;
+    index = first;
     showing = -1;
     // Safari does not focus a button on click, so prefer the trigger itself.
     returnFocus = from ?? document.activeElement;
@@ -393,34 +586,45 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     // Born from the trigger, or an iris closing in from the whole screen.
     // The light waits there if the first target is not on the page yet.
     el = from;
-    chain = scrollChain(from);
+    shape = shapeOf();
+    chain = { x: scrollChain(from, "x"), y: scrollChain(from, "y") };
     seen = null;
     const iris = { w: innerWidth * 1.3, h: innerHeight * 1.3, r: 80 };
     for (const k of KEYS) Object.assign(light[k], { value: from || !(k in iris) ? 0 : iris[k as "w"], velocity: 0 });
     for (const s of [dim, shown]) Object.assign(s, { value: 0, velocity: 0 });
-    goTo(0);
     last = performance.now();
     raf = requestAnimationFrame(frame);
+    goTo(first);
   }
 
-  function end(completed = false) {
+  /** Lets go of the current step and of one on its way in. */
+  function abandon() {
+    const old = [pending, visit];
+    pending = visit = null;
+    unhook();
+    unhook = () => {};
+    old.forEach(leave);
+  }
+
+  function end(reason: EndReason = "close") {
     if (!ui || closing) return;
     stopScrolling();
     closing = true;
-    pending = null;
+    abandon();
     const b = origin?.isConnected ? origin.getBoundingClientRect() : null;
     if (b && b.bottom > 0 && b.top < innerHeight) anchor(origin);
     if (returnFocus instanceof HTMLElement) returnFocus.focus({ preventScroll: true });
     options.onChange?.({ active: false, index: -1 });
-    options.onEnd?.({ completed, index: showing });
+    // A tour whose steps were all skipped showed nothing, so it was not completed.
+    options.onEnd?.({ completed: reason === "done" && showing >= 0, index: showing, reason });
   }
 
   function teardown() {
     cancelAnimationFrame(raf);
     ui?.remove();
     ui = null;
-    scrolls.clear();
-    pending = null;
+    stopScrolling();
+    abandon();
     closing = false;
   }
 
@@ -428,10 +632,14 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     const root = document.createElement("div");
     root.className = "fs-root";
     root.popover = "manual"; // The top layer beats every z-index in the host app.
+    const closable = options.closable !== false;
+    const total = options.steps.length;
+    const dots = (options.progress ?? (total > MAX_DOTS ? "text" : "dots")) === "dots";
     const footer = options.custom
       ? ""
-      : `<div class="fs-foot"><div class="fs-dots" aria-hidden="true">${"<i></i>".repeat(options.steps.length)}</div>
-          <button type="button" class="fs-back"></button><button type="button" class="fs-next"></button></div>`;
+      : `<div class="fs-foot">${dots ? `<div class="fs-dots" aria-hidden="true">${"<i></i>".repeat(total)}</div>` : `<div class="fs-count"></div>`}
+          <button type="button" class="fs-back"></button><button type="button" class="fs-next"></button></div>
+        ${closable ? `<button type="button" class="fs-close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>` : ""}`;
     root.innerHTML = `<svg class="fs-dim" aria-hidden="true"><path fill-rule="evenodd"/></svg><div class="fs-ring"></div>
       <div class="fs-card" role="dialog" tabindex="-1">
         <div class="fs-panes" aria-live="polite"></div>${footer}
@@ -444,10 +652,25 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     const foot = root.querySelector<HTMLElement>(".fs-foot");
     const next = root.querySelector<HTMLButtonElement>(".fs-next");
     const back = root.querySelector<HTMLButtonElement>(".fs-back");
+    const close = root.querySelector<HTMLButtonElement>(".fs-close");
+    const count = root.querySelector<HTMLElement>(".fs-count");
+    /** The step waits for its own event, so nothing else may move on. */
+    let gated = false;
     if (next) next.onclick = () => goTo(index + 1);
-    if (back) back.onclick = () => goTo(index - 1);
+    if (close) close.onclick = () => end("close");
+    if (back) {
+      back.onclick = (e) => {
+        if (index > 0) goTo(index - 1);
+        // Skip takes the place of Back, so a quick double click on Back must not hit it.
+        else if (e.detail < 2) end("skip");
+      };
+    }
+    dimEl.onclick = () => {
+      if (options.outside === "close" && closable) end("outside");
+      if (options.outside === "next" && !gated) goTo(index + 1);
+    };
     const leaving = new Set<() => void>();
-    let leave = () => {};
+    let clear = () => {};
 
     const abort = new AbortController();
     const on = { signal: abort.signal, passive: true };
@@ -458,11 +681,28 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       if (showing >= 0) cardHeight = fit();
     }, on);
     addEventListener("keydown", (e) => {
-      if (closing || (e.target as Element).closest?.("input, textarea, select, [contenteditable]")) return;
-      if (e.key === "Escape") end();
-      if (e.key === "ArrowRight") goTo(index + 1);
+      if (closing || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+      if (e.key === "Tab") return keepFocus(e);
+      if (options.keyboard === false || (e.target as Element).closest?.("input, textarea, select, [contenteditable]")) return;
+      if (e.key === "Escape" && closable) end("escape");
+      if (e.key === "ArrowRight" && !gated) goTo(index + 1);
       if (e.key === "ArrowLeft") goTo(index - 1);
-    }, on);
+    }, { signal: abort.signal });
+
+    /** Tab goes round the card and the lit element. Whatever is behind the dark is out of reach. */
+    function keepFocus(e: KeyboardEvent) {
+      const lit = el && visit && options.steps[visit.i]?.interactive !== false ? [el] : [];
+      const active = document.activeElement;
+      // The app may have opened something of its own, such as a dialog. Leave that alone.
+      if (active && active !== document.body && ![cardEl, ...lit].some((n) => n.contains(active))) return;
+      const stops = [cardEl, ...lit]
+        .flatMap((n) => [n, ...n.querySelectorAll(FOCUSABLE)])
+        .filter((n): n is HTMLElement => n instanceof HTMLElement && n.matches(FOCUSABLE) && n.tabIndex >= 0 && isReady(n) && !n.matches(":disabled") && !n.closest("[inert]"));
+      e.preventDefault();
+      const at = stops.indexOf(active as HTMLElement);
+      const to = at < 0 ? (e.shiftKey ? stops.length - 1 : 0) : (at + (e.shiftKey ? -1 : 1) + stops.length) % stops.length;
+      stops[to]?.focus();
+    }
 
     const play = (node: Element, frames: Keyframe[], opts: KeyframeAnimationOptions) => {
       const a = node.animate(frames, opts);
@@ -486,18 +726,27 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     });
 
     return {
-      focus: () => (next ?? cardEl).focus({ preventScroll: true }),
+      focus: () => (next && !next.hidden ? next : cardEl).focus({ preventScroll: true }),
+      /** `lock` blocks clicks on the lit element, `gate` leaves moving on to the step's own event. */
+      arm(lock: boolean, gate: boolean) {
+        root.classList.toggle("fs-locked", lock);
+        gated = gate;
+        if (!next) return;
+        const had = document.activeElement === next;
+        next.hidden = gate;
+        if (gate && had) cardEl.focus({ preventScroll: true });
+      },
       busy: (on: boolean) => (next ?? cardEl).setAttribute("aria-busy", `${on}`),
       remove() {
         abort.abort();
         grown.disconnect();
-        leave();
+        clear();
         for (const done of leaving) done();
         root.remove();
       },
       show(i: number, dir: number): number {
         const soft = calm();
-        const done = leave;
+        const done = clear;
         leaving.add(done);
         const old = panes.lastElementChild;
         if (old) {
@@ -520,7 +769,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
         const parts = title ? [title, body] : [body];
         pane.append(...parts);
         panes.append(pane);
-        leave = (options.render ?? renderText(options.steps))({ title, body }, i);
+        clear = (options.render ?? renderText(options.steps))({ title, body }, i);
         grown.observe(pane);
         parts.forEach((node, n) => {
           const delay = 50 + n * 55;
@@ -532,12 +781,15 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
           cardEl.setAttribute("aria-describedby", "fs-body");
         } else cardEl.setAttribute("aria-label", `${i + 1} / ${options.steps.length}`);
         root.querySelectorAll(".fs-dots i").forEach((d, n) => d.classList.toggle("on", n === i));
+        const { labels } = options;
+        if (count && options.progress !== "none") count.textContent = labels?.progress?.(i + 1, total) ?? `${i + 1} of ${total}`;
+        close?.setAttribute("aria-label", labels?.close ?? "Close");
         if (next && back) {
-          const { labels } = options;
+          const skips = i === 0 && closable && total > 1;
           next.textContent = i === options.steps.length - 1 ? (labels?.done ?? "Done") : (labels?.next ?? "Next");
-          back.textContent = labels?.back ?? "Back";
-          back.classList.toggle("off", i === 0);
-          back.disabled = i === 0;
+          back.textContent = skips ? (labels?.skip ?? "Skip") : (labels?.back ?? "Back");
+          back.classList.toggle("off", i === 0 && !skips);
+          back.disabled = i === 0 && !skips;
         }
         return fit();
       },
@@ -556,6 +808,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   return {
     start,
     goTo: (i: number) => goTo(i),
+    skip: () => end("skip"),
     end: () => end(),
     destroy: teardown,
     next: () => goTo(index + 1),

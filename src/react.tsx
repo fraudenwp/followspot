@@ -7,7 +7,7 @@ import {
 import { createPortal } from "react-dom";
 import { createTour, type Anchor, type Labels, type Slot, type TourOptions, type TourState } from "./tour.ts";
 
-export type { Labels, Side } from "./tour.ts";
+export type { Align, EndReason, Labels, Side, Target } from "./tour.ts";
 
 export interface TourStep extends Anchor {
   title: ReactNode;
@@ -17,10 +17,12 @@ export interface TourStep extends Anchor {
 export interface TourControls extends TourState {
   total: number;
   /** Pass the trigger, or use it directly as `onClick={start}`, to open the tour from that element. */
-  start: (from?: Element | SyntheticEvent | null) => void;
+  start: (from?: Element | SyntheticEvent | null, index?: number) => void;
   next: () => void;
   prev: () => void;
   goTo: (index: number) => void;
+  /** Closes the tour and reports "skip" as the reason. */
+  skip: () => void;
   end: () => void;
 }
 
@@ -28,7 +30,10 @@ export interface CardProps extends TourControls {
   step: TourStep;
 }
 
-export interface TourProviderProps extends Pick<TourOptions<TourStep>, "navigate" | "wait" | "onEnd" | "speed"> {
+type Passed =
+  | "navigate" | "wait" | "onEnd" | "onStepChange" | "speed" | "closable" | "outside" | "progress" | "keyboard" | "padding" | "radius";
+
+export interface TourProviderProps extends Pick<TourOptions<TourStep>, Passed> {
   steps: TourStep[];
   labels?: Labels;
   /** Draws the whole card, buttons included. */
@@ -63,6 +68,13 @@ export function TourProvider(props: TourProviderProps) {
       get labels() { return latest.current.labels; },
       get navigate() { return latest.current.navigate; },
       get custom() { return !!latest.current.card; },
+      get closable() { return latest.current.closable; },
+      get outside() { return latest.current.outside; },
+      get progress() { return latest.current.progress; },
+      get keyboard() { return latest.current.keyboard; },
+      get padding() { return latest.current.padding; },
+      get radius() { return latest.current.radius; },
+      onStepChange: (change) => latest.current.onStepChange?.(change),
       onEnd: (result) => latest.current.onEnd?.(result),
       onChange: setState,
       render(slot, index) {
@@ -78,12 +90,12 @@ export function TourProvider(props: TourProviderProps) {
   }, [tour, props.speed]);
 
   const start = useCallback<TourControls["start"]>(
-    (from) => tour.start(from && "currentTarget" in from ? (from.currentTarget as Element) : from),
+    (from, index) => tour.start(from && "currentTarget" in from ? (from.currentTarget as Element) : from, index),
     [tour],
   );
-  const { next, prev, goTo, end } = tour;
+  const { next, prev, goTo, skip, end } = tour;
   const total = steps.length;
-  const controls = useMemo(() => ({ ...state, total, start, next, prev, goTo, end }), [state, total, start, next, prev, goTo, end]);
+  const controls = useMemo(() => ({ ...state, total, start, next, prev, goTo, skip, end }), [state, total, start, next, prev, goTo, skip, end]);
 
   return (
     <TourContext.Provider value={controls}>

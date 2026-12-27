@@ -62,18 +62,59 @@ For React Router, pass the function from `useNavigate`. Working apps are in `exa
 
 If a target is not on the page yet, the light stays where it is and moves once the element appears. After three seconds (`wait`) the step shows as a centred card instead.
 
+## Letting the user do it
+
+A step can wait for a real click instead of the Next button, and can prepare the page first.
+
+```tsx
+const steps = [
+  { target: "#menu-button", title: "Open the menu", content: "Go on, click it.", advanceOn: "click" },
+  {
+    target: "#export",
+    title: "Export",
+    content: "CSV or PDF.",
+    before: () => setMenuOpen(true),
+    after: () => setMenuOpen(false),
+  },
+  { target: "#admin", title: "Admin", content: "Only some people see this.", optional: true },
+];
+```
+
+`before` may return a promise, and the light stays put until it resolves. `after` runs whenever the step is left: forwards, backwards or because the tour closed.
+
+## Steps
+
+| Field | |
+| --- | --- |
+| `title`, `content` | Text or JSX. |
+| `target` | CSS selector, element, React ref, or a function that returns an element. Without one the card is centred. |
+| `side`, `align` | `"bottom"`, `"top"`, `"right"` or `"left"`, and `"start"`, `"center"` or `"end"`. Another side is used if the card does not fit. |
+| `padding`, `radius` | Shape of the light. By default 8px around the target, with the target's own corners. |
+| `route` | Page the target is on. |
+| `advanceOn` | DOM event on the target that moves the tour on. Hides the Next button. |
+| `interactive` | `false` blocks clicks on the lit element. |
+| `before`, `after` | See above. |
+| `optional` | Skip the step if its target is missing. |
+| `wait` | Milliseconds to wait for this target. |
+
 ## Provider props
 
 | Prop | |
 | --- | --- |
-| `steps` | `target` (CSS selector), `title`, `content`, `side`, `route`. Without a target the card is centred. |
+| `steps` | See above. |
 | `navigate` | Called with a step's `route` when it is on another page. |
-| `labels` | `{ next, back, done }` |
+| `onEnd` | Gets `{ completed, index, reason }`. The reason is `"done"`, `"skip"`, `"close"`, `"escape"` or `"outside"`. A good place to remember that the user has seen the tour. |
+| `onStepChange` | Gets `{ index, previous }`. |
+| `closable` | `false` removes the close button, Skip and Escape. |
+| `outside` | What a click on the dark area does: `"ignore"` (default), `"close"` or `"next"`. |
+| `keyboard` | `false` turns off the arrow keys and Escape. |
+| `progress` | `"dots"`, `"text"` or `"none"`. Dots by default, text above eight steps. |
+| `labels` | `{ next, back, done, skip, close, progress }`. `progress` is a function: `(current, total) => string`. |
+| `padding`, `radius` | Defaults for every step. |
 | `wait` | Milliseconds to wait for a missing target. Default 3000. |
-| `onEnd` | Gets `{ completed, index }`. A good place to remember that the user has seen the tour. |
-| `card` | Your own component for the whole card. Gets `step`, `index`, `total`, `next`, `prev`, `goTo` and `end`. |
+| `card` | Your own component for the whole card. Gets `step` and everything from `useTour()`. |
 
-`useTour()` returns `start`, `next`, `prev`, `goTo`, `end`, `active`, `index` and `total`.
+`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `active`, `index` and `total`. `start(element, index)` can begin at any step.
 
 ## Styling
 

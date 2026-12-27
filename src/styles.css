@@ -17,6 +17,7 @@
   position: absolute; top: 0; left: 0; contain: strict; overflow: visible;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5), 0 0 44px 2px rgb(255 255 255 / 0.2);
 }
+.fs-locked .fs-ring { pointer-events: auto; }
 .fs-card {
   position: absolute; top: 0; left: 0; overflow: hidden; contain: layout; pointer-events: auto;
   background: var(--fs-bg); border-radius: var(--fs-radius);
@@ -32,6 +33,16 @@
 .fs-dots { display: flex; gap: 5px; margin-right: auto; }
 .fs-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--fs-text); opacity: 0.16; transition: width 0.45s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.25s; }
 .fs-dots i.on { width: 20px; opacity: 1; }
+.fs-count { margin-right: auto; font-size: 13px; color: var(--fs-muted); font-variant-numeric: tabular-nums; }
+.fs-close {
+  position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px;
+  display: grid; place-items: center; cursor: pointer; background: none; color: var(--fs-muted); transition: scale 0.15s, background 0.15s;
+}
+.fs-close svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
+.fs-close:hover { background: rgb(0 0 0 / 0.05); }
+.fs-close:active { scale: 0.92; }
+.fs-close:focus-visible { outline: 2px solid #3b7cff; outline-offset: 1px; }
+.fs-card:has(.fs-close) .fs-pane h2 { padding-right: 22px; }
 .fs-foot button {
   font: inherit; font-size: 14px; font-weight: 560; height: 36px; padding: 0 15px; border: 0; border-radius: 10px;
   cursor: pointer; background: none; color: var(--fs-muted); transition: scale 0.15s, opacity 0.2s, background 0.15s;
@@ -43,5 +54,8 @@
 .fs-foot .fs-back.off { opacity: 0; pointer-events: none; }
 .fs-next[aria-busy="true"] { animation: fs-wait 1s 0.25s ease-in-out infinite alternate; }
 @keyframes fs-wait { to { opacity: 0.45; } }
-@media (pointer: coarse) { .fs-foot button { height: 44px; padding: 0 18px; } }
+@media (pointer: coarse) {
+  .fs-foot button { height: 44px; padding: 0 18px; }
+  .fs-close { top: 5px; right: 5px; width: 44px; height: 44px; }
+}
 @media (prefers-reduced-motion: reduce) { .fs-root *, .fs-root { transition: none !important; } .fs-next[aria-busy="true"] { animation: none; opacity: 0.6; } }

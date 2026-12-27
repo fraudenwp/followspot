@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const motion = "motion.spec.ts";
+const phone = ["motion.spec.ts", "features.spec.ts"];
 
 export default defineConfig({
   testDir: "e2e",
@@ -18,7 +18,7 @@ export default defineConfig({
     { name: "chromium", use: devices["Desktop Chrome"] },
     { name: "firefox", use: devices["Desktop Firefox"] },
     { name: "webkit", use: devices["Desktop Safari"] },
-    { name: "iphone", use: devices["iPhone 15"], testMatch: motion },
-    { name: "android", use: devices["Pixel 7"], testMatch: motion },
+    { name: "iphone", use: devices["iPhone 15"], testMatch: phone },
+    { name: "android", use: devices["Pixel 7"], testMatch: phone },
   ],
 });

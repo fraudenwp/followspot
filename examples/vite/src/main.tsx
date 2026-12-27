@@ -10,7 +10,7 @@ const steps: TourStep[] = [
 ];
 
 /** A card of your own. State and context work inside it like anywhere else. */
-function Card({ step, index, total, next, prev, end }: CardProps) {
+function Card({ step, index, total, next, prev, skip }: CardProps) {
   const [liked, setLiked] = useState(false);
   return (
     <div className="my-card" style={{ padding: 20 }}>
@@ -20,7 +20,7 @@ function Card({ step, index, total, next, prev, end }: CardProps) {
       <button onClick={() => setLiked(true)}>{liked ? "Thanks!" : "Helpful?"}</button>{" "}
       {index > 0 && <button onClick={prev}>Back</button>}{" "}
       <button onClick={next}>{index + 1 === total ? "Finish" : "Continue"}</button>{" "}
-      <button onClick={end}>Skip</button>
+      <button onClick={skip}>Skip</button>
     </div>
   );
 }

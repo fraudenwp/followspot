@@ -12,7 +12,7 @@ function Hook() {
 }
 
 createRoot(document.querySelector("#modern")!).render(
-  <TourProvider options={{ steps: steps.map((s) => ({ target: s.target!, title: s.title, content: s.content })), animation: "smooth" }}>
+  <TourProvider options={{ steps: steps.map((s) => ({ target: s.target, title: s.title, content: s.content })), animation: "smooth" }}>
     <Hook />
   </TourProvider>,
 );
