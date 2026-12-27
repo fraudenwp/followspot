@@ -234,6 +234,18 @@ With reduced motion turned on in the system, the light jumps straight to its tar
 
 `useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `forget`, `active`, `tour`, `index`, `total` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
 
+## Devtools
+
+A panel for while you are writing a tour. It lists the steps and marks the ones whose target is missing or hidden, opens any of them with a click, and slows the motion down. "Pick an element" turns a click on the page into a step with a selector that finds only that element.
+
+```ts
+if (import.meta.env.DEV) {
+  import("followspot/devtools").then(({ mountDevtools }) => mountDevtools());
+}
+```
+
+In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "development"`. Without a framework, pass the tour: `mountDevtools(tour)`.
+
 ## Styling
 
 Override the variables on `:root`: `--fs-dim`, `--fs-bg`, `--fs-text`, `--fs-muted`, `--fs-accent`, `--fs-on-accent`, `--fs-radius`. `--fs-hint-z` is the `z-index` of the dots, 40 by default.

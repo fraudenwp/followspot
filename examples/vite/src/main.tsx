@@ -55,3 +55,7 @@ function App() {
 createRoot(document.getElementById("root")!).render(
   <StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>,
 );
+
+if (import.meta.env.DEV || location.search === "?devtools") {
+  import("followspot/devtools").then(({ mountDevtools }) => mountDevtools());
+}

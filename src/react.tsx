@@ -5,6 +5,7 @@ import {
   type ComponentType, type ReactNode, type SyntheticEvent,
 } from "react";
 import { createPortal } from "react-dom";
+import { live } from "./live.ts";
 import { createTour, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
 export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target } from "./tour.ts";
@@ -179,7 +180,13 @@ export function TourProvider(props: TourProviderProps) {
     }),
   );
   const [state, setState] = useState<TourState>(() => engine.state);
-  useEffect(() => () => engine.destroy(), [engine]);
+  useEffect(() => {
+    live.add(engine);
+    return () => {
+      live.delete(engine);
+      engine.destroy();
+    };
+  }, [engine]);
   useEffect(() => {
     engine.speed = props.speed ?? 1;
   }, [engine, props.speed]);

@@ -211,6 +211,8 @@ export interface Tour {
   /** Makes one tour, or all of them, count as not seen. */
   forget(tour?: string): void;
   readonly state: TourState;
+  /** Steps of every tour and hint, by name. */
+  readonly tours: Record<string, Anchor[]>;
   next(): void;
   /** Back to the step the user came from. */
   prev(): void;
@@ -227,7 +229,13 @@ export interface Tour {
 export const isReady = (node: Element) => node.isConnected && node.getClientRects().length > 0;
 /** For a selector, the first visible match, so a hidden mobile or desktop twin does not win. */
 export function find(target: Target): Element | null {
-  if (typeof target === "string") return [...document.querySelectorAll(target)].find(isReady) ?? null;
+  if (typeof target === "string") {
+    try {
+      return [...document.querySelectorAll(target)].find(isReady) ?? null;
+    } catch {
+      return null; // Not a valid selector. Ends up in the same warning as one that matches nothing.
+    }
+  }
   const node = typeof target === "function" ? target() : "nodeType" in target ? target : target.current;
   return node && isReady(node) ? node : null;
 }
@@ -1334,6 +1342,10 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       hints = null;
     },
     get state() { return state(); },
+    get tours() {
+      const { steps, tours, hints } = options;
+      return { ...(steps && { [DEFAULT]: steps }), ...tours, ...Object.fromEntries(Object.entries(hints ?? {}).map(([k, v]) => [k, [v]])) };
+    },
     next: () => goTo(after(index)),
     prev: () => goTo(before(index), -1),
     get speed() { return speed; },

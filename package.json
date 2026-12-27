@@ -1,6 +1,6 @@
 {
   "name": "followspot",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "Product tours that move well. A light that travels between elements, for React, Next.js and Vue.",
   "keywords": [
     "product tour",
@@ -39,6 +39,10 @@
     "./vue": {
       "types": "./dist/vue.d.ts",
       "default": "./dist/vue.js"
+    },
+    "./devtools": {
+      "types": "./dist/devtools.d.ts",
+      "default": "./dist/devtools.js"
     },
     "./styles.css": "./dist/styles.css"
   },

@@ -2,6 +2,7 @@ import {
   Teleport, computed, defineComponent, h, inject, onBeforeUnmount, onMounted, provide, shallowRef, watch,
   type ComputedRef, type InjectionKey, type PropType, type ShallowRef, type VNode, type VNodeChild,
 } from "vue";
+import { live } from "./live.ts";
 import { createTour, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
 export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target } from "./tour.ts";
@@ -194,6 +195,7 @@ export const TourProvider = defineComponent({
     const all = controls(shared);
 
     onMounted(() => {
+      live.add(engine);
       watch(() => props.speed, (speed) => { engine.speed = speed ?? 1; }, { immediate: true });
       // A new key means another user, so what was seen has to be read again.
       const memory = () => (typeof props.remember === "object" ? "custom" : props.remember);
@@ -206,7 +208,10 @@ export const TourProvider = defineComponent({
         if (on) engine.showHints();
       }, { immediate: true });
     });
-    onBeforeUnmount(engine.destroy);
+    onBeforeUnmount(() => {
+      live.delete(engine);
+      engine.destroy();
+    });
 
     const draw = (part: TourStep["title"]) => (typeof part === "function" ? part() : part);
     return () => [

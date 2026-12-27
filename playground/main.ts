@@ -1,6 +1,7 @@
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import "../src/styles.css";
+import { mountDevtools, selectorFor } from "../src/devtools.ts";
 import { createTour } from "../src/tour.ts";
 import { startModern } from "./modern.tsx";
 import { steps } from "./steps.ts";
@@ -11,7 +12,7 @@ document.querySelector("#list")!.innerHTML = Array.from(
 ).join("");
 
 const tour = createTour({ steps });
-Object.assign(window, { tour, createTour });
+Object.assign(window, { tour, createTour, mountDevtools, selectorFor });
 
 const run: Record<string, (from: Element) => void> = {
   followspot: (from) => tour.start(from),

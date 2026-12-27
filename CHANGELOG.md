@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- `followspot/devtools`: a panel that shows which steps have lost their target, jumps to any step, and makes a new one from a click on the page.
+- A target that is not a valid selector no longer stops the tour. It is treated like one that is missing.
+
 ## 0.7.0
 
 - Vue: `followspot/vue` has the same provider, `useTour` and checklist.

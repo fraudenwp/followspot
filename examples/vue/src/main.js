@@ -9,3 +9,7 @@ const routes = [
 ];
 
 createApp(App).use(createRouter({ history: createWebHistory(), routes })).mount("#root");
+
+if (import.meta.env.DEV || location.search === "?devtools") {
+  import("followspot/devtools").then(({ mountDevtools }) => mountDevtools());
+}
