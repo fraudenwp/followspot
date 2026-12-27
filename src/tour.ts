@@ -1,0 +1,371 @@
+import { Spring, type SpringConfig } from "./spring.ts";
+
+export type Side = "bottom" | "top" | "right" | "left";
+
+export interface Step {
+  /** CSS selector. Leave out for a centred card with no light. */
+  target?: string;
+  title: string;
+  content: string;
+  side?: Side;
+}
+
+/** x and y are the centre, in viewport pixels. */
+interface Box { x: number; y: number; w: number; h: number; r: number }
+
+const KEYS = ["x", "y", "w", "h", "r"] as const;
+const PAD = 8;
+const GAP = 16;
+const EDGE = 16;
+const CARD_WIDTH = 328;
+const CARD: SpringConfig = { response: 0.62, bounce: 0.14 };
+const SIZE: SpringConfig = { response: 0.5, bounce: 0.18 };
+const FADE: SpringConfig = { response: 0.5, bounce: 0 };
+const SPRING_EASE =
+  "linear(0, 0.009, 0.035 2.1%, 0.141, 0.281 6.7%, 0.723 12.9%, 0.938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, 0.991, 0.977 51%, 0.974 53.8%, 0.975 57.1%, 0.997 69.8%, 1.003 76.9%, 1.004 83.8%, 1)";
+
+const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+
+export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number }) {
+  // Every light spring holds the distance to the live target, not a screen position.
+  // The light therefore sticks to the target while the page scrolls, and since our own
+  // scrolling uses the same spring, both read as one motion.
+  const light = { x: new Spring(), y: new Spring(), w: new Spring(), h: new Spring(), r: new Spring() };
+  const card = { x: new Spring(), y: new Spring(), w: new Spring(), h: new Spring() };
+  const dim = new Spring();
+  const shown = new Spring();
+  const scrolls = new Map<Element, { pos: Spring; to: number }>();
+
+  let index = 0;
+  let el: Element | null = null;
+  let chain: Element[] = [];
+  let origin: Element | null = null;
+  let closing = false;
+  let raf = 0;
+  let last = 0;
+  let move: SpringConfig = { response: 0.55, bounce: 0 };
+  let seen: { box: Box; scroll: number } | null = null;
+  let spot: { x: number; y: number; side: Side | null } | null = null;
+  let absorbCard = false;
+  let cardHeight = 0;
+  let ui: ReturnType<typeof mount> | null = null;
+  let returnFocus: Element | null = null;
+
+  const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+
+  function boxOf(node: Element | null): Box {
+    if (!node) return { x: innerWidth / 2, y: innerHeight / 2, w: 0, h: 0, r: 0 };
+    const b = node.getBoundingClientRect();
+    const w = b.width + PAD * 2;
+    const h = b.height + PAD * 2;
+    const css = getComputedStyle(node).borderTopLeftRadius;
+    const own = css.endsWith("%") ? (parseFloat(css) / 100) * Math.min(b.width, b.height) : parseFloat(css) || 0;
+    return { x: b.left + b.width / 2, y: b.top + b.height / 2, w, h, r: Math.min(own + PAD, w / 2, h / 2) };
+  }
+
+  /** Scrollable ancestors, inner to outer. Ends at a fixed ancestor. */
+  function scrollChain(node: Element | null): Element[] {
+    const out: Element[] = [];
+    const root = document.scrollingElement!;
+    for (let n = node; n && n !== root && n !== document.body; n = n.parentElement) {
+      const css = getComputedStyle(n);
+      if (n !== node && /auto|scroll/.test(css.overflowY) && n.scrollHeight > n.clientHeight) out.push(n);
+      if (css.position === "fixed") return out;
+    }
+    return node ? [...out, root] : out;
+  }
+
+  const scrollSpeed = () => chain.reduce((v, s) => v - (scrolls.get(s)?.pos.velocity ?? 0), 0);
+  const scrollSum = () => chain.reduce((v, s) => v + s.scrollTop, 0);
+  /** How far the target still has to travel because of our own scrolling. */
+  const scrollLeft = () => chain.reduce((v, s) => v - ((scrolls.get(s)?.to ?? s.scrollTop) - s.scrollTop), 0);
+
+  // Vertical only for now. Horizontal scrollers need the same treatment with scrollLeft.
+  function planScroll(): number {
+    const box = boxOf(el);
+    const root = document.scrollingElement;
+    let shift = 0;
+    let far = 0;
+    for (const s of chain) {
+      const view = s === root ? { top: 0, bottom: innerHeight } : s.getBoundingClientRect();
+      const margin = s === root ? 96 : 20;
+      const running = scrolls.get(s);
+      let to = running?.to ?? s.scrollTop;
+      const top = box.y - box.h / 2 + shift - (to - s.scrollTop);
+      const room = view.bottom - view.top;
+      if (top < view.top + margin || top + box.h > view.bottom - margin) {
+        const fits = box.h + margin * 2 <= room;
+        const wanted = view.top + (fits ? (room - box.h) * 0.42 : margin);
+        to = clamp(to + top - wanted, 0, s.scrollHeight - s.clientHeight);
+        if (running) running.to = to;
+        else if (Math.abs(to - s.scrollTop) > 1) scrolls.set(s, { pos: new Spring(s.scrollTop), to });
+      }
+      shift -= to - s.scrollTop;
+      far = Math.max(far, Math.abs(to - s.scrollTop));
+    }
+    return far;
+  }
+
+  function stopScrolling() {
+    if (!scrolls.size) return;
+    light.y.velocity += scrollSpeed();
+    scrolls.clear();
+    absorbCard = true;
+  }
+
+  /** Re-anchors the light to another element without moving it or losing its speed. */
+  function anchor(next: Element | null) {
+    const now = boxOf(el);
+    const oldSpeed = scrollSpeed();
+    el = next;
+    chain = scrollChain(next);
+    const far = closing ? 0 : planScroll();
+    const box = boxOf(el);
+    for (const k of KEYS) light[k].value += now[k] - box[k];
+    light.y.velocity += oldSpeed - scrollSpeed();
+    const travel = Math.max(far, Math.hypot(light.x.value, light.y.value));
+    move = { response: 0.5 + Math.min(0.35, travel / 5000), bounce: far ? 0 : 0.14 };
+    seen = null;
+    absorbCard = true;
+    if (calm()) {
+      for (const k of KEYS) Object.assign(light[k], { value: 0, velocity: 0 });
+      for (const s of scrolls.values()) s.pos.value = s.to;
+    }
+  }
+
+  function place(box: Box): { x: number; y: number; side: Side | null } {
+    const w = Math.min(CARD_WIDTH, innerWidth - EDGE * 2);
+    const h = cardHeight;
+    const mid = { x: innerWidth / 2, y: innerHeight / 2, side: null };
+    if (!el) return mid;
+    const room: Record<Side, number> = {
+      bottom: innerHeight - (box.y + box.h / 2) - h,
+      top: box.y - box.h / 2 - h,
+      right: innerWidth - (box.x + box.w / 2) - w,
+      left: box.x - box.w / 2 - w,
+    };
+    const order = [spot?.side, steps[index]?.side, "bottom", "top", "right", "left"] as const;
+    const side = order.find((s) => s && room[s] >= GAP + EDGE);
+    if (!side) return { ...mid, y: innerHeight - h / 2 - EDGE };
+    const out = { bottom: [0, 1], top: [0, -1], right: [1, 0], left: [-1, 0] }[side] as [number, number];
+    return {
+      side,
+      x: clamp(box.x + out[0] * (box.w / 2 + GAP + w / 2), EDGE + w / 2, innerWidth - EDGE - w / 2),
+      y: clamp(box.y + out[1] * (box.h / 2 + GAP + h / 2), EDGE + h / 2, innerHeight - EDGE - h / 2),
+    };
+  }
+
+  function frame(now: number) {
+    raf = requestAnimationFrame(frame);
+    const dt = clamp((now - last) / 1000, 0.001, 1 / 15) * speed;
+    last = now;
+    if (!ui) return;
+
+    for (const [s, m] of scrolls) {
+      m.pos.step(m.to, dt, move);
+      const done = Math.abs(m.pos.value - m.to) < 0.3 && Math.abs(m.pos.velocity) < 5;
+      s.scrollTo({ top: done ? m.to : m.pos.value, behavior: "instant" });
+      if (done) scrolls.delete(s);
+    }
+
+    const box = boxOf(el);
+    const scroll = scrollSum();
+    if (seen) {
+      // A layout change moves the target without any scrolling: spring over it, don't jump.
+      // Sticky targets move in the content but not on screen, so both have to change.
+      for (const k of KEYS) {
+        const onScreen = box[k] - seen.box[k];
+        const inContent = k === "y" ? onScreen + scroll - seen.scroll : onScreen;
+        const jump = Math.abs(onScreen) < Math.abs(inContent) ? onScreen : inContent;
+        if (Math.abs(jump) > 2) {
+          light[k].value -= jump;
+          absorbCard = true;
+        }
+      }
+    }
+    seen = { box, scroll };
+
+    light.x.step(0, dt, move);
+    light.y.step(0, dt, move);
+    for (const k of ["w", "h", "r"] as const) light[k].step(0, dt, SIZE);
+    dim.step(closing ? 0 : 1, dt, FADE);
+    shown.step(closing ? 0 : 1, dt, closing ? FADE : SIZE);
+
+    const hole = { ...box };
+    for (const k of KEYS) hole[k] += light[k].value;
+    // Fast travel stretches the light along its path, like a real beam being swung.
+    // Only the light's own speed counts, so it stays put when the user scrolls.
+    const vx = calm() ? 0 : light.x.velocity;
+    const vy = calm() ? 0 : light.y.velocity + scrollSpeed();
+    const sx = Math.min(Math.abs(vx) * 0.03, 56);
+    const sy = Math.min(Math.abs(vy) * 0.03, 56);
+    hole.x -= (Math.sign(vx) * sx) / 2;
+    hole.y -= (Math.sign(vy) * sy) / 2;
+    hole.w = Math.max(0, hole.w + sx - sy * 0.12);
+    hole.h = Math.max(0, hole.h + sy - sx * 0.12);
+    hole.r = clamp(hole.r, 0, Math.min(hole.w, hole.h) / 2);
+
+    const at = closing
+      ? { x: el ? box.x : (spot?.x ?? 0), y: el ? box.y : (spot?.y ?? 0), side: null }
+      : place({ ...box, y: box.y + scrollLeft() });
+    if (spot && (absorbCard || at.side !== spot.side)) {
+      card.x.value += spot.x - at.x;
+      card.y.value += spot.y - at.y;
+      if (calm()) card.x.value = card.y.value = 0;
+    }
+    absorbCard = false;
+    spot = at;
+    card.x.step(0, dt, CARD);
+    card.y.step(0, dt, CARD);
+    card.w.step(Math.min(CARD_WIDTH, innerWidth - EDGE * 2), dt, SIZE);
+    card.h.step(cardHeight, dt, SIZE);
+
+    ui.draw(hole, dim.value, { x: at.x + card.x.value, y: at.y + card.y.value, w: card.w.value, h: card.h.value }, shown.value);
+    if (closing && dim.value < 0.004 && shown.value < 0.004) teardown();
+  }
+
+  function goTo(i: number) {
+    if (i < 0) return;
+    if (i >= steps.length) return end();
+    const dir = Math.sign(i - index);
+    index = i;
+    spot = spot && { ...spot, side: null };
+    // TODO: wait for targets that mount late. A missing one shows a centred card for now.
+    const step = steps[i]!;
+    anchor(step.target ? document.querySelector(step.target) : null);
+    cardHeight = ui!.show(step, i, dir);
+  }
+
+  function start(from: Element | null = null) {
+    if (!steps.length) return;
+    if (ui) {
+      closing = false;
+      return goTo(0);
+    }
+    origin = from;
+    closing = false;
+    index = 0;
+    returnFocus = document.activeElement;
+    ui = mount();
+    // Born from the trigger, or an iris closing in from the whole screen.
+    el = from;
+    chain = scrollChain(from);
+    const iris = { w: innerWidth * 1.3, h: innerHeight * 1.3, r: 80 };
+    for (const k of KEYS) Object.assign(light[k], { value: from || !(k in iris) ? 0 : iris[k as "w"], velocity: 0 });
+    for (const s of [dim, shown, card.x, card.y]) Object.assign(s, { value: 0, velocity: 0 });
+    const birth = boxOf(from);
+    spot = { x: birth.x, y: birth.y, side: null };
+    goTo(0);
+    Object.assign(card.w, { value: Math.min(CARD_WIDTH, innerWidth - EDGE * 2), velocity: 0 });
+    Object.assign(card.h, { value: cardHeight, velocity: 0 });
+    ui.next.focus({ preventScroll: true });
+    last = performance.now();
+    raf = requestAnimationFrame(frame);
+  }
+
+  function end() {
+    if (!ui || closing) return;
+    stopScrolling();
+    closing = true;
+    const b = origin?.isConnected ? origin.getBoundingClientRect() : null;
+    if (b && b.bottom > 0 && b.top < innerHeight) anchor(origin);
+    if (returnFocus instanceof HTMLElement) returnFocus.focus({ preventScroll: true });
+  }
+
+  function teardown() {
+    cancelAnimationFrame(raf);
+    ui?.remove();
+    ui = null;
+    scrolls.clear();
+  }
+
+  function mount() {
+    const root = document.createElement("div");
+    root.className = "fs-root";
+    root.popover = "manual"; // The top layer beats every z-index in the host app.
+    root.innerHTML = `<svg class="fs-dim" aria-hidden="true"><path fill-rule="evenodd"/></svg><div class="fs-ring"></div>
+      <div class="fs-card" role="dialog" aria-labelledby="fs-title" aria-describedby="fs-body">
+        <div class="fs-panes" aria-live="polite"></div>
+        <div class="fs-foot"><div class="fs-dots" aria-hidden="true">${"<i></i>".repeat(steps.length)}</div>
+          <button type="button" class="fs-back">Back</button><button type="button" class="fs-next">Next</button></div>
+      </div>`;
+    document.body.append(root);
+    root.showPopover();
+    const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
+    const dimEl = root.querySelector("path")!;
+    const [ring, cardEl, panes, foot] = [q(".fs-ring"), q(".fs-card"), q(".fs-panes"), q(".fs-foot")];
+    const next = q<HTMLButtonElement>(".fs-next");
+    const back = q<HTMLButtonElement>(".fs-back");
+    next.onclick = () => goTo(index + 1);
+    back.onclick = () => goTo(index - 1);
+
+    const abort = new AbortController();
+    const on = { signal: abort.signal, passive: true };
+    addEventListener("wheel", stopScrolling, on);
+    addEventListener("touchmove", stopScrolling, on);
+    addEventListener("resize", () => (absorbCard = true), on);
+    addEventListener("keydown", (e) => {
+      if (closing || (e.target as Element).closest?.("input, textarea, select, [contenteditable]")) return;
+      if (e.key === "Escape") end();
+      if (e.key === "ArrowRight") goTo(index + 1);
+      if (e.key === "ArrowLeft") goTo(index - 1);
+    }, on);
+
+    const play = (node: Element, frames: Keyframe[], opts: KeyframeAnimationOptions) => {
+      const a = node.animate(frames, opts);
+      a.playbackRate = speed;
+      return a;
+    };
+
+    return {
+      next,
+      remove() {
+        abort.abort();
+        root.remove();
+      },
+      show(step: Step, i: number, dir: number): number {
+        const soft = calm();
+        for (const old of panes.children) {
+          old.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+          old.setAttribute("aria-hidden", "true");
+          play(old, [{ opacity: 0, transform: soft ? "none" : `translateX(${-dir * 28}px)`, filter: "blur(5px)" }], {
+            duration: 200, easing: "ease-out", fill: "forwards",
+          }).onfinish = () => old.remove();
+        }
+        const pane = document.createElement("div");
+        pane.className = "fs-pane";
+        pane.style.width = `${Math.min(CARD_WIDTH, innerWidth - EDGE * 2)}px`;
+        const title = Object.assign(document.createElement("h2"), { id: "fs-title", textContent: step.title });
+        const body = Object.assign(document.createElement("p"), { id: "fs-body", textContent: step.content });
+        pane.append(title, body);
+        panes.append(pane);
+        [title, body].forEach((node, n) => {
+          const delay = 50 + n * 55;
+          play(node, [{ opacity: 0, filter: "blur(5px)" }, { opacity: 1, filter: "blur(0)" }], { duration: 260, delay, easing: "ease-out", fill: "backwards" });
+          if (!soft) play(node, [{ transform: `translateX(${dir * 34}px)` }, { transform: "none" }], { duration: 900, delay, easing: SPRING_EASE, fill: "backwards" });
+        });
+        q(".fs-dots").childNodes.forEach((d, n) => (d as Element).classList.toggle("on", n === i));
+        next.textContent = i === steps.length - 1 ? "Done" : "Next";
+        back.classList.toggle("off", i === 0);
+        back.disabled = i === 0;
+        return pane.offsetHeight + foot.offsetHeight;
+      },
+      draw(h: Box, alpha: number, c: { x: number; y: number; w: number; h: number }, grow: number) {
+        const [l, t, r] = [h.x - h.w / 2, h.y - h.h / 2, h.r];
+        const a = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
+        dimEl.style.opacity = `${alpha}`;
+        dimEl.setAttribute("d", `M0 0H${innerWidth}V${innerHeight}H0Z M${l + r} ${t}h${h.w - 2 * r}${a(r, r)}v${h.h - 2 * r}${a(-r, r)}h${2 * r - h.w}${a(-r, -r)}v${2 * r - h.h}${a(r, -r)}z`);
+        ring.style.cssText = `opacity:${h.w > 1 ? alpha : 0};width:${h.w}px;height:${h.h}px;border-radius:${r}px;transform:translate(${l}px,${t}px)`;
+        const scale = calm() ? 1 : 0.5 + 0.5 * grow;
+        cardEl.style.cssText = `opacity:${clamp(grow * 1.5 - 0.1, 0, 1)};width:${c.w}px;height:${c.h}px;transform:translate(${c.x - c.w / 2}px,${c.y - c.h / 2}px) scale(${scale})`;
+      },
+    };
+  }
+
+  return {
+    start, end, goTo,
+    next: () => goTo(index + 1),
+    prev: () => goTo(index - 1),
+    set speed(v: number) { speed = v; },
+  };
+}

@@ -1,0 +1,40 @@
+.fs-root {
+  --fs-dim: rgb(12 14 22 / 0.62);
+  --fs-bg: #fff;
+  --fs-text: #14161c;
+  --fs-muted: #5c6270;
+  --fs-accent: #14161c;
+  --fs-on-accent: #fff;
+  --fs-radius: 18px;
+  position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; border: 0;
+  max-width: none; max-height: none; overflow: hidden; background: none; pointer-events: none;
+  font: 15px/1.5 system-ui, sans-serif; color: var(--fs-text);
+}
+.fs-root *, .fs-root { box-sizing: border-box; }
+.fs-dim { position: absolute; inset: 0; width: 100%; height: 100%; }
+.fs-dim path { fill: var(--fs-dim); pointer-events: auto; }
+.fs-ring {
+  position: absolute; top: 0; left: 0; contain: strict; overflow: visible;
+  box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5), 0 0 44px 2px rgb(255 255 255 / 0.2);
+}
+.fs-card {
+  position: absolute; top: 0; left: 0; overflow: hidden; contain: layout; pointer-events: auto;
+  background: var(--fs-bg); border-radius: var(--fs-radius);
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 6px 14px rgb(8 10 20 / 0.12), 0 28px 64px -12px rgb(8 10 20 / 0.4);
+}
+.fs-pane { position: absolute; top: 0; left: 0; padding: 20px 22px 4px; }
+.fs-pane h2 { margin: 0 0 6px; font-size: 17px; line-height: 1.3; font-weight: 640; letter-spacing: -0.012em; text-wrap: balance; }
+.fs-pane p { margin: 0; color: var(--fs-muted); text-wrap: pretty; }
+.fs-foot { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 4px; padding: 14px 14px 14px 22px; }
+.fs-dots { display: flex; gap: 5px; margin-right: auto; }
+.fs-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--fs-text); opacity: 0.16; transition: width 0.45s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.25s; }
+.fs-dots i.on { width: 20px; opacity: 1; }
+.fs-root button {
+  font: inherit; font-size: 14px; font-weight: 560; height: 36px; padding: 0 15px; border: 0; border-radius: 10px;
+  cursor: pointer; background: none; color: var(--fs-muted); transition: scale 0.15s, opacity 0.2s, background 0.15s;
+}
+.fs-root button:active { scale: 0.96; }
+.fs-root button:focus-visible { outline: 2px solid #3b7cff; outline-offset: 2px; }
+.fs-back:hover { background: rgb(0 0 0 / 0.05); }
+.fs-root .fs-next { background: var(--fs-accent); color: var(--fs-on-accent); min-width: 68px; }
+.fs-root .fs-back.off { opacity: 0; pointer-events: none; }

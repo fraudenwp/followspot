@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>followspot playground</title>
+<link rel="stylesheet" href="./playground.css">
+<script type="module" src="./main.ts"></script>
+</head>
+<body>
+<aside class="side">
+  <b class="logo">Harbor</b>
+  <a class="on">Overview</a><a>Shipments</a><a id="reports">Reports</a><a>Customers</a><a>Billing</a>
+</aside>
+<main>
+  <header>
+    <h1>Overview</h1>
+    <label class="search" id="search"><input placeholder="Search shipments"></label>
+    <button class="primary" id="create">New shipment</button>
+    <span class="avatar" id="avatar">ML</span>
+  </header>
+  <section class="cards">
+    <div class="tile"><small>In transit</small><strong>128</strong><span>12 arriving today</span></div>
+    <div class="tile" id="late"><small>Delayed</small><strong>7</strong><span>2 need a decision</span></div>
+    <div class="tile"><small>Delivered this week</small><strong>342</strong><span>98% on time</span></div>
+  </section>
+  <section class="panel" id="chart"><h2>Volume, last 12 weeks</h2>
+    <div class="bars"><i style="height:38%"></i><i style="height:52%"></i><i style="height:44%"></i><i style="height:61%"></i><i style="height:57%"></i><i style="height:70%"></i><i style="height:64%"></i><i style="height:49%"></i><i style="height:73%"></i><i style="height:82%"></i><i style="height:77%"></i><i style="height:94%"></i></div>
+  </section>
+  <section class="panel"><h2>Recent shipments</h2><div class="scroller" id="list"></div></section>
+  <section class="panel tall"><h2>Routes</h2><p>Rotterdam, Izmir, Valencia, Gdansk</p></section>
+  <section class="panel row"><div><h2>Invite your team</h2><p>Dispatchers and drivers see only their own routes.</p></div><button class="primary pill" id="invite">Send invites</button></section>
+</main>
+<nav class="lab">
+  <button data-lib="followspot">followspot</button><button data-lib="driver">driver.js</button><button data-lib="modern">modern-tour</button>
+  <label><input type="checkbox" id="slow"> Slow motion</label>
+</nav>
+<div id="modern"></div>
+</body>
+</html>
