@@ -1,6 +1,6 @@
 {
   "name": "followspot",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "description": "Product tours that move well. A light that travels between elements, for React and Next.js.",
   "keywords": [
     "product tour",

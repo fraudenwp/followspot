@@ -83,6 +83,7 @@ export function Rehearsal() {
         items={[
           { tour: "split", label: "Split the light over four faders" },
           { tour: "press", label: "Follow the pointer and press GO" },
+          { tour: "ask", label: "Answer a question and pick a path" },
           { tour: "dialog", label: "Take the tour into a dialog" },
         ]}
       />
@@ -166,7 +167,7 @@ function Help() {
         <li><b>Crosses pages.</b> Give a step a route and pass your router.</li>
         <li><b>Remembers.</b> A finished tour stays away, and a reload goes on where it stopped.</li>
         <li><b>Respects people.</b> Works from the keyboard, returns focus, and stays still when reduced motion is on.</li>
-        <li><b>Stays small.</b> About 13 KB of JavaScript, gzipped, and nothing else to install.</li>
+        <li><b>Stays small.</b> About 14 KB of JavaScript, gzipped, and nothing else to install.</li>
       </ul>
     </section>
   );

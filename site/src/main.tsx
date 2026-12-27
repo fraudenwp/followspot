@@ -26,6 +26,16 @@ const tours: Record<string, TourStep[]> = {
     { target: "#go", cursor: true, advanceOn: "click", title: "Your turn", content: "The pointer shows what to do. The tour goes on when you press GO yourself." },
     { target: ".stage", title: "There it is", content: "The next cue is on stage." },
   ],
+  ask: [
+    {
+      target: "#cue-19",
+      title: "Which seat do you take?",
+      content: "Your answer decides where the light goes next.",
+      choices: [{ label: "Lighting desk", to: "desk" }, { label: "Front row", to: "row" }],
+    },
+    { id: "desk", target: ".faders", title: "All yours", content: "Go back and pick the other one, too.", next: false },
+    { id: "row", target: ".stage", title: "Best view in the house", content: "Go back and pick the other one, too." },
+  ],
   moves: [
     { target: "#moves-title", title: "From here", content: "Keep an eye on how it leaves." },
     { target: "#motion", title: "To here", content: "Each style changes how fast it travels and how it lands." },

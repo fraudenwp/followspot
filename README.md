@@ -40,7 +40,7 @@ export function App() {
 }
 ```
 
-With `onClick={start}` the tour grows out of the button and returns to it at the end. Arrow keys move between steps, Escape closes.
+With `onClick={start}` the tour grows out of the button and returns to it at the end. Arrow keys move between steps, Escape closes, and on a phone the card can be swiped.
 
 ## Tours across pages
 
@@ -81,6 +81,30 @@ const steps = [
 ```
 
 `before` may return a promise, and the light stays put until it resolves. `after` runs whenever the step is left: forwards, backwards or because the tour closed.
+
+## Different paths
+
+Ask a question, and go on with the steps that fit the answer.
+
+```tsx
+const steps = [
+  {
+    target: "#home",
+    title: "What do you do?",
+    content: "So we show you the right things.",
+    choices: [
+      { label: "I send parcels", to: "send" },
+      { label: "I receive them", to: "receive" },
+    ],
+  },
+  { id: "send", target: "#create", title: "New shipment", content: "Start here.", next: "end" },
+  { id: "receive", target: "#inbox", title: "Incoming", content: "Arrivals show up here." },
+  { target: "#team", title: "Your team", content: "Invite someone.", when: () => user.isAdmin },
+  { id: "end", title: "That's it", content: "The Help button brings this back." },
+];
+```
+
+`next` can also be a function, which is asked when the user moves on, or `false` to finish the tour there. Back returns to the step the user came from. When a tour branches, the card shows no progress unless you set `progress`.
 
 ## More than one tour
 
@@ -173,6 +197,10 @@ With reduced motion turned on in the system, the light jumps straight to its tar
 | `padding`, `radius` | Shape of the light. By default 8px around the target, with the target's own corners. |
 | `width` | Width of the card in pixels, for example to fit a picture. Default 328. |
 | `route` | Page the target is on. |
+| `id` | Name to reach the step by, from `next`, `choices`, `goTo` or `start`. |
+| `next` | Id or index of the step to go to after this one, `false` to finish, or a function that returns one of these. |
+| `when` | Function. The step is left out while it returns `false`. |
+| `choices` | Buttons instead of Next, as `{ label, to, onChoose }`. Without `to` the tour moves on as usual. |
 | `advanceOn` | DOM event on the target that moves the tour on. Hides the Next button. |
 | `cursor` | `true` shows a pointer that goes to the target and clicks it, as a demonstration. Goes well with `advanceOn`. |
 | `interactive` | `false` blocks clicks on the lit element. |
@@ -199,11 +227,12 @@ With reduced motion turned on in the system, the light jumps straight to its tar
 | `progress` | `"dots"`, `"text"` or `"none"`. Dots by default, text above eight steps. |
 | `labels` | `{ next, back, done, skip, close, progress, hint, ticked, open }`. `progress` is a function: `(current, total) => string`. The last three are for screen readers. |
 | `motion`, `effect`, `celebrate` | See [Motion and effects](#motion-and-effects). |
+| `autoPlay` | Milliseconds per step. Moves on by itself, waits while the mouse is on the card, and stops for good once the user presses a key or touches the card. The last step stays open. |
 | `padding`, `radius`, `width` | Defaults for every step. |
 | `wait` | Milliseconds to wait for a missing target. Default 3000. |
 | `card` | Your own component for the whole card. Gets `step` and everything from `useTour()`. |
 
-`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `forget`, `active`, `tour`, `index`, `total` and `seen`. `start(element, index)` can begin at any step. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
+`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `forget`, `active`, `tour`, `index`, `total` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
 
 ## Styling
 

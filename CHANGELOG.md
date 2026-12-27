@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.6.0
+
+- `choices`: buttons in the card that lead to different steps.
+- `id`, `next` and `when` on steps, for tours that branch or leave things out.
+- `goTo` and `start` take the `id` of a step.
+- Back returns to the step the user came from, which after `goTo` is not always the one before it.
+- The card can be swiped on touch screens.
+- `autoPlay` moves on by itself until the user takes over.
+
 ## 0.5.0
 
 - Dark theme, picked up from `.dark` or `data-theme="dark"`, or from the system with `data-fs-theme="auto"`.

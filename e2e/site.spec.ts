@@ -39,14 +39,23 @@ test("the checklist and the hints on the site work", async ({ page }) => {
   await page.locator(".fs-next").click();
   await expect(page.locator(".fs-ring")).toHaveCount(1);
   await page.locator(".fs-next").click();
-  await expect(page.locator(".fs-list small")).toHaveText("1 of 3");
+  await expect(page.locator(".fs-list small")).toHaveText("1 of 4");
 
   await page.getByRole("button", { name: "Follow the pointer" }).click();
   await expect(page.locator("#fs-title")).toHaveText("Your turn");
   await page.locator("#go").click();
   await expect(page.locator("#fs-title").last()).toHaveText("There it is");
   await page.locator(".fs-next").click();
-  await expect(page.locator(".fs-list small")).toHaveText("2 of 3");
+  await expect(page.locator(".fs-list small")).toHaveText("2 of 4");
+
+  await page.getByRole("button", { name: "Answer a question" }).click();
+  await page.getByRole("button", { name: "Lighting desk" }).click();
+  await expect(page.locator("#fs-title").last()).toHaveText("All yours");
+  await page.locator(".fs-back").click();
+  await page.getByRole("button", { name: "Front row" }).click();
+  await expect(page.locator("#fs-title").last()).toHaveText("Best view in the house");
+  await page.locator(".fs-next").click();
+  await expect(page.locator(".fs-list small")).toHaveText("3 of 4");
 
   await page.getByRole("button", { name: "Take the tour into a dialog" }).click();
   await page.locator(".fs-next").click();
@@ -54,7 +63,7 @@ test("the checklist and the hints on the site work", async ({ page }) => {
   await expect(page.locator("#notes")).toBeVisible();
   await page.locator(".fs-next").click();
   await expect(page.locator("#notes")).toBeHidden();
-  await expect(page.locator(".fs-list small")).toHaveText("3 of 3");
+  await expect(page.locator(".fs-list small")).toHaveText("4 of 4");
 
   await expect(page.locator(".fs-root")).toHaveCount(0);
   await page.getByRole("button", { name: "Another one" }).click();
