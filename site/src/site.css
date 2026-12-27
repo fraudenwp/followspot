@@ -15,8 +15,8 @@ a { color: inherit; text-underline-offset: 3px; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 :focus-visible { outline: 3px solid var(--gel); outline-offset: 3px; }
 
-.hero nav { display: flex; justify-content: space-between; padding: 26px 0 clamp(40px, 7vw, 84px); font-weight: 560; }
-.hero nav b { font-stretch: 118%; font-weight: 780; letter-spacing: -0.02em; font-size: 20px; }
+.hero nav { display: flex; gap: 26px; padding: 26px 0 clamp(40px, 7vw, 84px); font-weight: 560; }
+.hero nav b { margin-right: auto; font-stretch: 118%; font-weight: 780; letter-spacing: -0.02em; font-size: 20px; }
 #move { display: inline-block; border-radius: 18px; padding: 0 0.04em; }
 .lead { display: flex; align-items: center; justify-content: space-between; gap: 28px 48px; flex-wrap: wrap; margin: clamp(26px, 4vw, 44px) 0; }
 .lead p { font-size: clamp(18px, 1.7vw, 21px); }

@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 test("the site tours itself", async ({ page }) => {
@@ -111,4 +112,26 @@ test("opening the dialog by hand moves the tour on, too", async ({ page }) => {
   await expect(page.locator("#notes")).toBeVisible();
   await expect(page.locator(".fs-root")).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test("the guide has every section, and its links lead somewhere", async ({ page }) => {
+  await page.goto("http://localhost:5401/");
+  await page.locator(".hero").getByRole("link", { name: "Guide" }).click();
+  await expect(page).toHaveTitle("followspot guide");
+  await expect(page.locator("nav a")).toHaveCount(await page.locator("h2").count());
+  await expect(page.locator("dt", { hasText: "advanceOn" })).toBeVisible();
+  await expect(page.locator("pre.shiki").first()).toBeVisible();
+  const broken = await page.locator('a[href^="#"]').evaluateAll((links) =>
+    links.map((a) => a.getAttribute("href")!).filter((href) => !document.getElementById(href.slice(1))));
+  expect(broken).toEqual([]);
+  // Nothing sticks out sideways on a phone.
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test("links from the README to the guide exist", async ({ page }) => {
+  await page.goto("http://localhost:5401/docs/");
+  const ids = [...readFileSync("README.md", "utf8").matchAll(/followspot\/docs\/#([\w-]+)/g)].map((m) => m[1]!);
+  expect(ids.length).toBeGreaterThan(5);
+  for (const id of ids) await expect(page.locator(`h2#${id}`)).toHaveCount(1);
 });

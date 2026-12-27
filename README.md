@@ -1,12 +1,12 @@
 # followspot
 
-[![A light moves from a headline to a round button, a fader and a list row while the page scrolls](.github/demo.gif)](https://fraudenwp.github.io/followspot/)
+[![A light moves from a headline to a round button and splits over four faders. Then it comes down as a beam, and the tour ends in confetti](.github/demo.gif)](https://fraudenwp.github.io/followspot/)
 
-**[Try the demo](https://fraudenwp.github.io/followspot/)**
+**[Try the demo](https://fraudenwp.github.io/followspot/)** or **[read the guide](https://fraudenwp.github.io/followspot/docs/)**
 
 Product tours that move well. A followspot is the stage light that tracks a performer, and that is what this does: one light travels from element to element, changes shape on the way, and scrolls the page with it.
 
-For React 18 and up, including Next.js and Vite, and for [Vue 3](#vue). No runtime dependencies.
+For React 18 and up, Next.js, Vue 3, Svelte 5 and plain JavaScript. No runtime dependencies.
 
 ```
 npm install followspot
@@ -42,280 +42,21 @@ export function App() {
 
 With `onClick={start}` the tour grows out of the button and returns to it at the end. Arrow keys move between steps, Escape closes, and on a phone the card can be swiped.
 
-## Tours across pages
-
-Give each step a `route` and pass your router. Keep the provider in a layout that stays mounted.
-
-```tsx
-"use client";
-
-const steps = [
-  { route: "/", target: "#orders", title: "Orders", content: "New ones land here." },
-  { route: "/reports", target: "#weekly", title: "Reports", content: "Sent every Monday." },
-];
-
-const router = useRouter();
-<TourProvider steps={steps} navigate={router.push}>{children}</TourProvider>
-```
-
-For React Router, pass the function from `useNavigate`. Working apps are in `examples/next` and `examples/vite`.
-
-If a target is not on the page yet, the light stays where it is and moves once the element appears. After three seconds (`wait`) the step shows as a centred card instead.
-
-## Letting the user do it
-
-A step can wait for a real click instead of the Next button, and can prepare the page first.
-
-```tsx
-const steps = [
-  { target: "#menu-button", title: "Open the menu", content: "Go on, click it.", advanceOn: "click" },
-  {
-    target: "#export",
-    title: "Export",
-    content: "CSV or PDF.",
-    before: () => setMenuOpen(true),
-    after: () => setMenuOpen(false),
-  },
-  { target: "#admin", title: "Admin", content: "Only some people see this.", optional: true },
-];
-```
-
-`before` may return a promise, and the light stays put until it resolves. `after` runs whenever the step is left: forwards, backwards or because the tour closed.
-
-## Different paths
-
-Ask a question, and go on with the steps that fit the answer.
-
-```tsx
-const steps = [
-  {
-    target: "#home",
-    title: "What do you do?",
-    content: "So we show you the right things.",
-    choices: [
-      { label: "I send parcels", to: "send" },
-      { label: "I receive them", to: "receive" },
-    ],
-  },
-  { id: "send", target: "#create", title: "New shipment", content: "Start here.", next: "end" },
-  { id: "receive", target: "#inbox", title: "Incoming", content: "Arrivals show up here." },
-  { target: "#team", title: "Your team", content: "Invite someone.", when: () => user.isAdmin },
-  { id: "end", title: "That's it", content: "The Help button brings this back." },
-];
-```
-
-`next` can also be a function, which is asked when the user moves on, or `false` to finish the tour there. Back returns to the step the user came from. When a tour branches, the card shows no progress unless you set `progress`.
-
-## More than one tour
-
-Give them names. `useTour(name)` controls that tour, and `useTour()` follows whichever is running.
-
-```tsx
-const tours = {
-  welcome: [{ target: "#create", title: "Start here", content: "Add your first shipment." }],
-  billing: [{ target: "#invoices", title: "Invoices", content: "One per month." }],
-};
-
-<TourProvider tours={tours} autoStart="welcome" remember>
-
-const { start, seen } = useTour("billing");
-```
-
-If another tour is open, the light travels straight on to the new one.
-
-## Showing a tour once
-
-With `remember`, a finished or skipped tour does not start by itself again, and a reload goes on with the step that was open. That includes full page loads, so it also works on sites without client side routing.
-
-`remember` uses the browser's storage. Pass a string to choose the key, for example one per user. To keep it in your own database, pass an object:
-
-```tsx
-<TourProvider
-  tours={tours}
-  autoStart
-  remember={{
-    load: () => fetch("/api/tours").then((r) => r.json()),
-    save: (progress) => fetch("/api/tours", { method: "PUT", body: JSON.stringify(progress) }),
-  }}
->
-```
-
-`load` returns what `save` was last given, or nothing for a new user. If it fails, no tour starts by itself and nothing is saved.
-
-To show a changed tour to everyone again, give it a new name.
-
-## A single highlight
-
-For pointing at something once, such as after a search or from a help page.
-
-```tsx
-const { highlight } = useTour();
-
-highlight({ target: "#export", title: "It moved here", content: "Export is part of the menu now." });
-```
-
-It takes everything a step takes. Calling it again sends the light on to the next thing. A highlight is not remembered, `onEnd` reports it as `"highlight"`, and a tour that is open gets closed.
-
-## Hints
-
-For things that do not need a tour. A dot pulses on the corner of the target, and opens a single card with the light growing out of it. Once closed, the dot is gone.
-
-```tsx
-const hints = {
-  export: { target: "#export", title: "New: PDF export", content: "Next to CSV." },
-};
-
-<TourProvider steps={steps} hints={hints} remember>
-```
-
-Hints share their names with tours, so `useTour("export")` works for them too.
-
-## Checklist
-
-Lists tours and ticks off the ones that were finished. Each row starts its tour.
-
-```tsx
-<TourChecklist
-  title="Getting started"
-  items={[
-    { tour: "welcome", label: "Look around" },
-    { tour: "billing", label: "Find your invoices" },
-  ]}
-/>
-```
-
-Pass `done` on an item to decide for yourself when it is ticked.
-
-## Motion and effects
-
-```tsx
-<TourProvider steps={steps} motion="bouncy" effect="beam" celebrate>
-```
-
-`motion` is `"smooth"` (default), `"snappy"`, `"bouncy"` or `"gentle"`. For something in between pass `{ pace: 1.3, bounce: 0.1 }`. A `pace` of 2 is twice as fast, and `bounce` is added to the normal amount.
-
-`effect="beam"` draws the light coming down from above the page. `--fs-beam` is its colour. `effect="pulse"` sends rings out from the target. `celebrate` throws confetti when a tour is finished, not when it is skipped.
-
-On pages with `dir="rtl"` everything is mirrored, including the arrow keys and the swipe.
-
-With reduced motion turned on in the system, the light jumps straight to its target and there are no rings or confetti.
-
-## Steps
-
-| Field | |
-| --- | --- |
-| `title`, `content` | Text or JSX. |
-| `target` | CSS selector, element, React ref, or a function that returns an element. Without one the card is centred. |
-| `also` | More targets to light in the same step. The light splits to reach them and joins up again afterwards. |
-| `side`, `align` | `"bottom"`, `"top"`, `"right"` or `"left"`, and `"start"`, `"center"` or `"end"`. Another side is used if the card does not fit. |
-| `padding`, `radius` | Shape of the light. By default 8px around the target, with the target's own corners. |
-| `width` | Width of the card in pixels, for example to fit a picture. Default 328. |
-| `route` | Page the target is on. |
-| `id` | Name to reach the step by, from `next`, `choices`, `goTo` or `start`. |
-| `next` | Id or index of the step to go to after this one, `false` to finish, or a function that returns one of these. |
-| `when` | Function. The step is left out while it returns `false`. |
-| `choices` | Buttons instead of Next, as `{ label, to, onChoose }`. Without `to` the tour moves on as usual. |
-| `advanceOn` | DOM event on the target that moves the tour on. Hides the Next button. |
-| `cursor` | `true` shows a pointer that goes to the target and clicks it, as a demonstration. Goes well with `advanceOn`. |
-| `interactive` | `false` blocks clicks on the lit element. |
-| `before`, `after` | See above. |
-| `optional` | Skip the step if its target is missing. |
-| `wait` | Milliseconds to wait for this target. Default 500 for an optional step. |
-
-## Provider props
-
-| Prop | |
-| --- | --- |
-| `steps` | The steps of a single tour. |
-| `tours` | Several tours by name. |
-| `hints` | Single steps by name, shown as dots. |
-| `autoStart` | `true` for the first tour, or a name. Waits until the user is on the page of the first step. |
-| `remember` | `true`, a storage key, or `{ load, save }`. |
-| `navigate` | Called with a step's `route` when it is on another page. |
-| `basePath` | Part of the address that your routes leave out, such as `basePath` in Next.js. |
-| `onEnd` | Gets `{ tour, completed, index, reason }`. The reason is `"done"`, `"skip"`, `"close"`, `"escape"` or `"outside"`. Calling `start` in here moves on to another tour. |
-| `onStepChange` | Gets `{ tour, index, previous }`. |
-| `closable` | `false` removes the close button, Skip and Escape. |
-| `outside` | What a click on the dark area does: `"ignore"` (default), `"close"` or `"next"`. |
-| `keyboard` | `false` turns off the arrow keys and Escape. |
-| `progress` | `"dots"`, `"text"` or `"none"`. Dots by default, text above eight steps. |
-| `labels` | `{ next, back, done, skip, close, progress, hint, ticked, open }`. `progress` is a function: `(current, total) => string`. The last three are for screen readers. |
-| `motion`, `effect`, `celebrate` | See [Motion and effects](#motion-and-effects). |
-| `autoPlay` | Milliseconds per step. Moves on by itself, waits while the mouse is on the card, and stops for good once the user presses a key or touches the card. The last step stays open. |
-| `padding`, `radius`, `width` | Defaults for every step. |
-| `wait` | Milliseconds to wait for a missing target. Default 3000. |
-| `card` | Your own component for the whole card. Gets `step` and everything from `useTour()`. |
-
-`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `forget`, `highlight`, `active`, `tour`, `index`, `total` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
-
-## Devtools
-
-A panel for while you are writing a tour. It lists the steps and marks the ones whose target is missing or hidden, opens any of them with a click, and slows the motion down. "Pick an element" turns a click on the page into a step with a selector that finds only that element.
-
-```ts
-if (import.meta.env.DEV) {
-  import("followspot/devtools").then(({ mountDevtools }) => mountDevtools());
-}
-```
-
-In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "development"`. Without a framework, pass the tour: `mountDevtools(tour)`.
-
-## Styling
-
-Override the variables on `:root`: `--fs-dim`, `--fs-bg`, `--fs-text`, `--fs-muted`, `--fs-accent`, `--fs-on-accent`, `--fs-radius`. `--fs-hint-z` is the `z-index` of the dots, 40 by default.
-
-The dark theme turns on inside `.dark`, `data-theme="dark"` or `data-fs-theme="dark"`. To follow the system instead, put `data-fs-theme="auto"` on `<html>`. Your own variables win over both themes.
-
-## Vue
-
-Everything above works the same way from `followspot/vue`. It needs Vue 3.3 or newer.
-
-```vue
-<script setup>
-import { TourProvider } from "followspot/vue";
-import "followspot/styles.css";
-import { useRouter } from "vue-router";
-import Help from "./Help.vue";
-
-const router = useRouter();
-const steps = [
-  { target: "#create", title: "Start here", content: "Add your first shipment." },
-  { route: "/reports", target: "#weekly", title: "Weekly report", content: "Sent every Monday." },
-];
-</script>
-
-<template>
-  <TourProvider :steps="steps" :navigate="router.push" remember @end="(result) => console.log(result.reason)">
-    <Help />
-    <RouterView />
-  </TourProvider>
-</template>
-```
-
-```vue
-<script setup>
-import { useTour } from "followspot/vue";
-
-const { start, active } = useTour();
-</script>
-
-<template>
-  <button @click="start">Take the tour</button>
-</template>
-```
-
-What differs from React:
-
-- `active`, `index`, `total`, `tour` and `seen` are refs.
-- `title` and `content` are text or a render function: `content: () => h("b", "Monday")`.
-- For a card of your own use the `card` slot: `<template #card="{ step, next, prev }">`.
-- `onEnd` and `onStepChange` are also available as `@end` and `@step-change`.
-
-There is a working app in `examples/vue`.
-
-## Without a framework
-
-`followspot/core` exports `createTour({ steps })` with the same options and plain text content. Call `tour.autoStart()` or `tour.resume()` when the page loads, and `tour.showHints()` for the dots.
+For [Vue](https://fraudenwp.github.io/followspot/docs/#vue) import from `followspot/vue`, for [Svelte](https://fraudenwp.github.io/followspot/docs/#svelte) from `followspot/svelte`, and [without a framework](https://fraudenwp.github.io/followspot/docs/#without-a-framework) from `followspot/core`.
+
+## What it does
+
+- [Goes from page to page](https://fraudenwp.github.io/followspot/docs/#tours-across-pages) with your router, and waits for things that load late.
+- [Lets the user do the step](https://fraudenwp.github.io/followspot/docs/#letting-the-user-do-it): a click on the real button moves the tour on.
+- [Asks a question](https://fraudenwp.github.io/followspot/docs/#different-paths) and takes a different path for each answer.
+- [Remembers who has seen what](https://fraudenwp.github.io/followspot/docs/#showing-a-tour-once), in the browser or in your own database, and goes on after a reload.
+- Has [hints](https://fraudenwp.github.io/followspot/docs/#hints), a [checklist](https://fraudenwp.github.io/followspot/docs/#checklist) and a [single highlight](https://fraudenwp.github.io/followspot/docs/#a-single-highlight) for when a tour is too much.
+- Lights several things at once, comes down as a [beam, or ends in confetti](https://fraudenwp.github.io/followspot/docs/#motion-and-effects).
+- Follows your [colours and dark theme](https://fraudenwp.github.io/followspot/docs/#styling), or draws a card you made yourself.
+- Works with the keyboard, screen readers, reduced motion, touch and right-to-left pages.
+- Comes with [devtools](https://fraudenwp.github.io/followspot/docs/#devtools) that find steps whose target is gone.
+
+All options are in the [guide](https://fraudenwp.github.io/followspot/docs/).
 
 ## Development
 
@@ -329,6 +70,8 @@ The playground runs the same tour with followspot, driver.js and modern-tour, so
 `pnpm test` runs the spring tests. For the browser tests run `pnpm exec playwright install` once, then `pnpm build:examples` and `pnpm test:e2e`.
 
 The website is in `site`. Start it with `pnpm build` and `pnpm --filter site dev`.
+
+The guide is written in `docs/guide.md` and built into the website.
 
 ## License
 

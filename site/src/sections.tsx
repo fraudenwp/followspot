@@ -14,10 +14,10 @@ export function Hero() {
   const { start } = useTour();
   return (
     <header className="hero">
-      <nav><b>followspot</b><a href="https://github.com/fraudenwp/followspot">GitHub</a></nav>
+      <nav><b>followspot</b><a href="./docs/">Guide</a><a href="https://github.com/fraudenwp/followspot">GitHub</a></nav>
       <h1>Product tours that <span id="move">move</span> well</h1>
       <div className="lead">
-        <p>One light travels between your elements, changes shape on the way and scrolls the page with it. For React, Next.js and Vue.</p>
+        <p>One light travels between your elements, changes shape on the way and scrolls the page with it. For React, Vue, Svelte and plain JavaScript.</p>
         <button className="cta" id="start" onClick={start}>Dim the lights</button>
       </div>
     </header>

@@ -75,7 +75,7 @@ function App() {
       <footer>
         <span>MIT licensed</span>
         <a href="https://github.com/fraudenwp/followspot">GitHub</a>
-        <a href="https://github.com/fraudenwp/followspot#provider-props">Documentation</a>
+        <a href="./docs/">Guide</a>
       </footer>
     </TourProvider>
   );
