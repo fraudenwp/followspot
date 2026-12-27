@@ -1,6 +1,8 @@
 # followspot
 
-![A tour step lighting one word of a headline](site/public/og.png)
+[![A light moves from a headline to a round button, a fader and a list row while the page scrolls](.github/demo.gif)](https://fraudenwp.github.io/followspot/)
+
+**[Try the demo](https://fraudenwp.github.io/followspot/)**
 
 Product tours that move well. A followspot is the stage light that tracks a performer, and that is what this does: one light travels from element to element, changes shape on the way, and scrolls the page with it.
 
