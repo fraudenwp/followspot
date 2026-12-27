@@ -14,17 +14,18 @@ concurrency:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { project: chromium, browser: chromium }
-          - { project: firefox, browser: firefox }
-          - { project: webkit, browser: webkit }
-          - { project: iphone, browser: webkit }
-          - { project: android, browser: chromium }
+          - { project: chromium, browser: chromium, os: ubuntu-latest }
+          - { project: firefox, browser: firefox, os: ubuntu-latest }
+          # WebKit has no graphics card to use on the Linux machines and draws too few frames there.
+          - { project: webkit, browser: webkit, os: macos-latest }
+          - { project: iphone, browser: webkit, os: macos-latest }
+          - { project: android, browser: chromium, os: ubuntu-latest }
     steps:
       - uses: actions/checkout@v7
       - uses: pnpm/action-setup@v6
