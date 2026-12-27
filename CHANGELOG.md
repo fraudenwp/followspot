@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.7.0
+
+- Vue: `followspot/vue` has the same provider, `useTour` and checklist.
+- React is an optional peer dependency now, so Vue projects do not get it installed.
+
 ## 0.6.0
 
 - `choices`: buttons in the card that lead to different steps.

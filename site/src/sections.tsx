@@ -17,7 +17,7 @@ export function Hero() {
       <nav><b>followspot</b><a href="https://github.com/fraudenwp/followspot">GitHub</a></nav>
       <h1>Product tours that <span id="move">move</span> well</h1>
       <div className="lead">
-        <p>One light travels between your elements, changes shape on the way and scrolls the page with it. For React, Next.js and Vite.</p>
+        <p>One light travels between your elements, changes shape on the way and scrolls the page with it. For React, Next.js and Vue.</p>
         <button className="cta" id="start" onClick={start}>Dim the lights</button>
       </div>
     </header>

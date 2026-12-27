@@ -6,7 +6,7 @@
 
 Product tours that move well. A followspot is the stage light that tracks a performer, and that is what this does: one light travels from element to element, changes shape on the way, and scrolls the page with it.
 
-For React 18 and up, including Next.js and Vite. No runtime dependencies.
+For React 18 and up, including Next.js and Vite, and for [Vue 3](#vue). No runtime dependencies.
 
 ```
 npm install followspot
@@ -240,7 +240,54 @@ Override the variables on `:root`: `--fs-dim`, `--fs-bg`, `--fs-text`, `--fs-mut
 
 The dark theme turns on inside `.dark`, `data-theme="dark"` or `data-fs-theme="dark"`. To follow the system instead, put `data-fs-theme="auto"` on `<html>`. Your own variables win over both themes.
 
-## Without React
+## Vue
+
+Everything above works the same way from `followspot/vue`. It needs Vue 3.3 or newer.
+
+```vue
+<script setup>
+import { TourProvider } from "followspot/vue";
+import "followspot/styles.css";
+import { useRouter } from "vue-router";
+import Help from "./Help.vue";
+
+const router = useRouter();
+const steps = [
+  { target: "#create", title: "Start here", content: "Add your first shipment." },
+  { route: "/reports", target: "#weekly", title: "Weekly report", content: "Sent every Monday." },
+];
+</script>
+
+<template>
+  <TourProvider :steps="steps" :navigate="router.push" remember @end="(result) => console.log(result.reason)">
+    <Help />
+    <RouterView />
+  </TourProvider>
+</template>
+```
+
+```vue
+<script setup>
+import { useTour } from "followspot/vue";
+
+const { start, active } = useTour();
+</script>
+
+<template>
+  <button @click="start">Take the tour</button>
+</template>
+```
+
+What differs from React:
+
+- `active`, `index`, `total`, `tour` and `seen` are refs.
+- `title` and `content` are text or a render function: `content: () => h("b", "Monday")`.
+- For a card of your own use the `card` slot: `<template #card="{ step, next, prev }">`.
+- `onEnd` and `onStepChange` are also available as `@end` and `@step-change`.
+
+There is a working app in `examples/vue`.
+
+## Without a framework
 
 `followspot/core` exports `createTour({ steps })` with the same options and plain text content. Call `tour.autoStart()` or `tour.resume()` when the page loads, and `tour.showHints()` for the dots.
 
