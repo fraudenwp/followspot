@@ -36,6 +36,8 @@ export interface TourControls {
   end: () => void;
   /** Makes the tour count as not seen. */
   forget: () => void;
+  /** Lights a single thing with a card of its own, without it being part of a tour. Closes a tour that is open. */
+  highlight: (step: TourStep, from?: Element | null) => void;
 }
 
 export interface CardProps extends TourControls {
@@ -57,7 +59,7 @@ export interface TourProviderProps extends Pick<TourOptions<TourStep>, Passed> {
 }
 
 interface Shared {
-  engine: Tour;
+  engine: Tour<TourStep>;
   state: TourState;
   labels: Labels | undefined;
   stepsOf: (tour: string) => TourStep[];
@@ -78,8 +80,8 @@ function useControls({ engine, state, stepsOf }: Shared, name?: string): TourCon
   );
   const forget = useCallback(() => engine.forget(tour), [engine, tour]);
   return useMemo(() => {
-    const { next, prev, goTo, skip, end } = engine;
-    return { active, tour, index, total, seen, start, next, prev, goTo, skip, end, forget };
+    const { next, prev, goTo, skip, end, highlight } = engine;
+    return { active, tour, index, total, seen, start, next, prev, goTo, skip, end, forget, highlight };
   }, [engine, active, tour, index, total, seen, start, forget]);
 }
 
@@ -208,7 +210,7 @@ export function TourProvider(props: TourProviderProps) {
   }, [engine, hinted, memory]);
 
   const shared = useMemo<Shared>(
-    () => ({ engine, state, labels, stepsOf: (tour) => (tour === "default" && steps) || tours?.[tour] || (hints?.[tour] ? [hints[tour]] : []) }),
+    () => ({ engine, state, labels, stepsOf: (tour) => (tour === "default" && steps) || tours?.[tour] || (hints?.[tour] ? [hints[tour]] : (engine.tours[tour] ?? [])) }),
     [engine, state, labels, steps, tours, hints],
   );
   const controls = useControls(shared);

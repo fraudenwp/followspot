@@ -25,6 +25,8 @@ interface Actions {
   end: () => void;
   /** Makes the tour count as not seen. */
   forget: () => void;
+  /** Lights a single thing with a card of its own, without it being part of a tour. Closes a tour that is open. */
+  highlight: (step: TourStep, from?: Element | null) => void;
 }
 
 interface Status {
@@ -42,7 +44,7 @@ export type TourControls = Actions & { [K in keyof Status]: ComputedRef<Status[K
 export type CardProps = Actions & Status & { step: TourStep };
 
 interface Shared {
-  engine: Tour;
+  engine: Tour<TourStep>;
   state: ShallowRef<TourState>;
   labels: () => Labels | undefined;
   stepsOf: (tour: string) => TourStep[];
@@ -59,7 +61,7 @@ function useShared(who: string): Shared {
 function controls({ engine, state, stepsOf }: Shared, name?: string): TourControls {
   const tour = computed(() => name ?? state.value.tour);
   const mine = computed(() => tour.value === state.value.tour);
-  const { next, prev, goTo, skip, end } = engine;
+  const { next, prev, goTo, skip, end, highlight } = engine;
   return {
     tour,
     active: computed(() => mine.value && state.value.active),
@@ -68,7 +70,7 @@ function controls({ engine, state, stepsOf }: Shared, name?: string): TourContro
     seen: computed(() => state.value.seen[tour.value]),
     start: (from, at) => engine.start(from && "currentTarget" in from ? (from.currentTarget as Element | null) : from, at, name),
     forget: () => engine.forget(tour.value),
-    next, prev, goTo, skip, end,
+    next, prev, goTo, skip, end, highlight,
   };
 }
 
@@ -189,7 +191,7 @@ export const TourProvider = defineComponent({
       engine,
       state,
       labels: () => props.labels,
-      stepsOf: (tour) => (tour === "default" && props.steps) || props.tours?.[tour] || (props.hints?.[tour] ? [props.hints[tour]] : []),
+      stepsOf: (tour) => (tour === "default" && props.steps) || props.tours?.[tour] || (props.hints?.[tour] ? [props.hints[tour]] : (engine.tours[tour] ?? [])),
     };
     provide(KEY, shared);
     const all = controls(shared);
@@ -220,8 +222,8 @@ export const TourProvider = defineComponent({
         const step = shared.stepsOf(tour)[index];
         if (!step) return [];
         if (slots.card) {
-          const { next, prev, goTo, skip, end, start, forget } = all;
-          const card = { step, index, tour, active: all.active.value, total: all.total.value, seen: all.seen.value, next, prev, goTo, skip, end, start, forget };
+          const { next, prev, goTo, skip, end, start, forget, highlight } = all;
+          const card = { step, index, tour, active: all.active.value, total: all.total.value, seen: all.seen.value, next, prev, goTo, skip, end, start, forget, highlight };
           return [h(Teleport, { key: `${key}`, to: slot.body }, slots.card(card satisfies CardProps))];
         }
         return [

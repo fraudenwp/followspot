@@ -144,6 +144,18 @@ With `remember`, a finished or skipped tour does not start by itself again, and 
 
 To show a changed tour to everyone again, give it a new name.
 
+## A single highlight
+
+For pointing at something once, such as after a search or from a help page.
+
+```tsx
+const { highlight } = useTour();
+
+highlight({ target: "#export", title: "It moved here", content: "Export is part of the menu now." });
+```
+
+It takes everything a step takes. Calling it again sends the light on to the next thing. A highlight is not remembered, `onEnd` reports it as `"highlight"`, and a tour that is open gets closed.
+
 ## Hints
 
 For things that do not need a tour. A dot pulses on the corner of the target, and opens a single card with the light growing out of it. Once closed, the dot is gone.
@@ -183,6 +195,8 @@ Pass `done` on an item to decide for yourself when it is ticked.
 `motion` is `"smooth"` (default), `"snappy"`, `"bouncy"` or `"gentle"`. For something in between pass `{ pace: 1.3, bounce: 0.1 }`. A `pace` of 2 is twice as fast, and `bounce` is added to the normal amount.
 
 `effect="beam"` draws the light coming down from above the page. `--fs-beam` is its colour. `effect="pulse"` sends rings out from the target. `celebrate` throws confetti when a tour is finished, not when it is skipped.
+
+On pages with `dir="rtl"` everything is mirrored, including the arrow keys and the swipe.
 
 With reduced motion turned on in the system, the light jumps straight to its target and there are no rings or confetti.
 
@@ -232,7 +246,7 @@ With reduced motion turned on in the system, the light jumps straight to its tar
 | `wait` | Milliseconds to wait for a missing target. Default 3000. |
 | `card` | Your own component for the whole card. Gets `step` and everything from `useTour()`. |
 
-`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `forget`, `active`, `tour`, `index`, `total` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
+`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `forget`, `highlight`, `active`, `tour`, `index`, `total` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
 
 ## Devtools
 

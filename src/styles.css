@@ -69,25 +69,25 @@
 .fs-choices { display: grid; gap: 8px; padding: 14px 0 6px; }
 .fs-choices button {
   min-height: 42px; padding: 8px 14px; border: 1px solid color-mix(in srgb, var(--fs-text) 16%, transparent); border-radius: calc(var(--fs-radius) * 0.6);
-  background: none; color: inherit; font: inherit; font-weight: 560; text-align: left; cursor: pointer; transition: background 0.15s, border-color 0.15s, scale 0.15s;
+  background: none; color: inherit; font: inherit; font-weight: 560; text-align: start; cursor: pointer; transition: background 0.15s, border-color 0.15s, scale 0.15s;
 }
 .fs-choices button:hover { background: color-mix(in srgb, var(--fs-text) 6%, transparent); border-color: color-mix(in srgb, var(--fs-text) 34%, transparent); }
 .fs-choices button:active { scale: 0.98; }
 .fs-choices button:focus-visible { outline: 2px solid #3b7cff; outline-offset: 2px; }
-.fs-foot { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 4px; padding: 14px 14px 14px 22px; }
-.fs-dots { display: flex; gap: 5px; margin-right: auto; }
+.fs-foot { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 4px; padding: 14px; padding-inline-start: 22px; }
+.fs-dots { display: flex; gap: 5px; margin-inline-end: auto; }
 .fs-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--fs-text); opacity: 0.16; transition: width 0.45s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.25s; }
 .fs-dots i.on { width: 20px; opacity: 1; }
-.fs-count { margin-right: auto; font-size: 13px; color: var(--fs-muted); font-variant-numeric: tabular-nums; }
+.fs-count { margin-inline-end: auto; font-size: 13px; color: var(--fs-muted); font-variant-numeric: tabular-nums; }
 .fs-close {
-  position: absolute; top: 12px; right: 12px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px;
+  position: absolute; top: 12px; inset-inline-end: 12px; width: 30px; height: 30px; padding: 0; border: 0; border-radius: 9px;
   display: grid; place-items: center; cursor: pointer; background: none; color: var(--fs-muted); transition: scale 0.15s, background 0.15s;
 }
 .fs-close svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
 .fs-close:hover { background: color-mix(in srgb, var(--fs-text) 6%, transparent); }
 .fs-close:active { scale: 0.92; }
 .fs-close:focus-visible { outline: 2px solid #3b7cff; outline-offset: 1px; }
-.fs-card:has(.fs-close) .fs-pane h2 { padding-right: 22px; }
+.fs-card:has(.fs-close) .fs-pane h2 { padding-inline-end: 22px; }
 .fs-cursor { position: absolute; top: 0; left: 0; }
 .fs-cursor b, .fs-cursor i { position: absolute; top: 0; left: 0; }
 .fs-cursor svg { display: block; width: 26px; height: 26px; margin: -2px; transform-origin: 2px 2px; overflow: visible; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.35)); }
@@ -103,6 +103,7 @@
 .fs-foot .fs-next { background: var(--fs-accent); color: var(--fs-on-accent); min-width: 68px; }
 .fs-foot .fs-next { position: relative; overflow: hidden; }
 .fs-next::after { content: ""; position: absolute; inset: auto 0 0; height: 3px; background: currentColor; opacity: 0.55; transform: scaleX(var(--fs-played, 0)); transform-origin: left; }
+.fs-next:dir(rtl)::after { transform-origin: right; }
 .fs-foot .fs-back.off { opacity: 0; pointer-events: none; }
 .fs-next[aria-busy="true"] { animation: fs-wait 1s 0.25s ease-in-out infinite alternate; }
 @keyframes fs-wait { to { opacity: 0.45; } }
@@ -138,6 +139,6 @@
 .fs-list .done path { stroke-dashoffset: 0; }
 @media (pointer: coarse) {
   .fs-foot button { height: 44px; padding: 0 18px; }
-  .fs-close { top: 5px; right: 5px; width: 44px; height: 44px; }
+  .fs-close { top: 5px; inset-inline-end: 5px; width: 44px; height: 44px; }
 }
 @media (prefers-reduced-motion: reduce) { .fs-hint::before, .fs-pulse .fs-ring::before, .fs-pulse .fs-ring::after { animation: none; } .fs-pulse .fs-ring::before, .fs-pulse .fs-ring::after { opacity: 0; } .fs-list *, .fs-hint, .fs-hint::after { transition: none; } .fs-root *, .fs-root { transition: none !important; } .fs-next[aria-busy="true"] { animation: none; opacity: 0.6; } }

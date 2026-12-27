@@ -167,7 +167,7 @@ function Help() {
         <li><b>Crosses pages.</b> Give a step a route and pass your router.</li>
         <li><b>Remembers.</b> A finished tour stays away, and a reload goes on where it stopped.</li>
         <li><b>Respects people.</b> Works from the keyboard, returns focus, and stays still when reduced motion is on.</li>
-        <li><b>Stays small.</b> About 14 KB of JavaScript, gzipped, and nothing else to install.</li>
+        <li><b>Stays small.</b> About 15 KB of JavaScript, gzipped, and nothing else to install.</li>
       </ul>
     </section>
   );

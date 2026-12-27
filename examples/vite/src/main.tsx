@@ -29,8 +29,13 @@ function Card({ step, index, total, next, prev, skip }: CardProps) {
 }
 
 function Start() {
-  const { start, active } = useTour();
-  return <button id="start" onClick={start}>{active ? "Tour running" : "Take the tour"}</button>;
+  const { start, active, highlight } = useTour();
+  return (
+    <>
+      <button id="start" onClick={start}>{active ? "Tour running" : "Take the tour"}</button>{" "}
+      <button id="where" onClick={(e) => highlight({ target: "#inbox", title: "Right here", content: <b>Your inbox</b> }, e.currentTarget)}>Where is my inbox?</button>
+    </>
+  );
 }
 
 function Short() {

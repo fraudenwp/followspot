@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.9.0
+
+- `highlight(step)` lights a single thing with a card of its own, outside of any tour.
+- Pages that read from right to left: the card is mirrored, and the arrow keys, the swipe and the motion follow.
+
 ## 0.8.0
 
 - `followspot/devtools`: a panel that shows which steps have lost their target, jumps to any step, and makes a new one from a click on the page.
