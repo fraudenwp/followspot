@@ -28,7 +28,7 @@ export interface CardProps extends TourControls {
   step: TourStep;
 }
 
-export interface TourProviderProps extends Pick<TourOptions<TourStep>, "navigate" | "wait" | "onEnd"> {
+export interface TourProviderProps extends Pick<TourOptions<TourStep>, "navigate" | "wait" | "onEnd" | "speed"> {
   steps: TourStep[];
   labels?: Labels;
   /** Draws the whole card, buttons included. */
@@ -73,6 +73,9 @@ export function TourProvider(props: TourProviderProps) {
     }),
   );
   useEffect(() => () => tour.destroy(), [tour]);
+  useEffect(() => {
+    tour.speed = props.speed ?? 1;
+  }, [tour, props.speed]);
 
   const start = useCallback<TourControls["start"]>(
     (from) => tour.start(from && "currentTarget" in from ? (from.currentTarget as Element) : from),

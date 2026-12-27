@@ -11,6 +11,7 @@ export default defineConfig({
     { command: "pnpm dev", url: "http://localhost:5199", reuseExistingServer: true },
     // The examples run against the built package. Run `pnpm build:examples` first.
     { command: "pnpm --filter example-next start", url: "http://localhost:5301", reuseExistingServer: true },
+    { command: "pnpm --filter site start", url: "http://localhost:5401", reuseExistingServer: true },
     { command: "pnpm --filter example-vite start", url: "http://localhost:5302", reuseExistingServer: true },
   ],
   projects: [

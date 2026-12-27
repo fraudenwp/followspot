@@ -39,7 +39,7 @@
   "scripts": {
     "dev": "vite playground --port 5199 --strictPort",
     "build": "rm -rf dist && tsc -p tsconfig.build.json && cp src/styles.css dist/",
-    "build:examples": "pnpm build && pnpm --parallel --filter \"./examples/*\" build",
+    "build:examples": "pnpm build && pnpm --parallel --filter \"./examples/*\" --filter site build",
     "test": "node --test src/*.test.ts",
     "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit",

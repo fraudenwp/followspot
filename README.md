@@ -1,5 +1,7 @@
 # followspot
 
+![A tour step lighting one word of a headline](site/public/og.png)
+
 Product tours that move well. A followspot is the stage light that tracks a performer, and that is what this does: one light travels from element to element, changes shape on the way, and scrolls the page with it.
 
 For React 18 and up, including Next.js and Vite. No runtime dependencies.
@@ -82,6 +84,8 @@ pnpm dev
 The playground runs the same tour with followspot, driver.js and modern-tour, so you can compare them on one page.
 
 `pnpm test` runs the spring tests. For the browser tests run `pnpm exec playwright install` once, then `pnpm build:examples` and `pnpm test:e2e`.
+
+The website is in `site`. Start it with `pnpm build` and `pnpm --filter site dev`.
 
 ## License
 
