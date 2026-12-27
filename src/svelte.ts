@@ -25,9 +25,11 @@ export interface SvelteTourOptions extends Omit<TourOptions<TourStep>, "custom" 
 }
 
 /** A tour that is also a store: `$tour.active`, `$tour.index`, `$tour.seen`. */
-export interface SvelteTour extends Omit<Tour<TourStep>, "start"> {
+export interface SvelteTour extends Omit<Tour<TourStep>, "start" | "play"> {
   /** Pass the click event or the element that opens the tour, so the light can grow out of it and return to it. */
   start(from?: Element | Event | null, at?: number | string, tour?: string): void;
+  /** Like `start`, but a hand goes through the tour by itself, until the user moves the mouse, taps or presses a key. */
+  play(from?: Element | Event | null, at?: number | string, tour?: string): void;
   subscribe(run: (state: TourState) => void): () => void;
 }
 
@@ -64,6 +66,10 @@ export function createTour(options: SvelteTourOptions): SvelteTour {
     start(from?: Element | Event | null, at?: number | string, name?: string) {
       live.add(engine);
       engine.start(from && "currentTarget" in from ? (from.currentTarget as Element | null) : from, at, name);
+    },
+    play(from?: Element | Event | null, at?: number | string, name?: string) {
+      live.add(engine);
+      engine.play(from && "currentTarget" in from ? (from.currentTarget as Element | null) : from, at, name);
     },
     destroy() {
       live.delete(engine);

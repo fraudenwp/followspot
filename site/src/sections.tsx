@@ -1,5 +1,5 @@
 import { TourChecklist, useTour } from "followspot";
-import { useRef, useState, type MouseEvent } from "react";
+import { useEffect, useRef, useState, type MouseEvent } from "react";
 
 export const gels = [
   { name: "Congo blue", color: "#4a37d6", ink: "#ffffff", dim: "rgb(17 9 62 / 0.74)" },
@@ -11,21 +11,80 @@ export const gels = [
 type Gel = (typeof gels)[number];
 
 export function Hero() {
-  const { start } = useTour();
+  const { start } = useTour("default");
+  const { play } = useTour("show");
   return (
     <header className="hero">
       <nav><b>followspot</b><a href="./docs/">Guide</a><a href="https://github.com/fraudenwp/followspot">GitHub</a></nav>
-      <h1>Product tours that <span id="move">move</span> well</h1>
+      <h1>Product tours that <span id="word">play</span> themselves</h1>
       <div className="lead">
-        <p>One light travels between your elements, changes shape on the way and scrolls the page with it. For React, Vue, Svelte and plain JavaScript.</p>
-        <button className="cta" id="start" onClick={start}>Dim the lights</button>
+        <p>A camera flies through your real page while a hand clicks and types. Touch the mouse and the tour is yours. For React, Vue, Svelte and plain JavaScript.</p>
+        <div className="ways">
+          <button className="cta" id="play" onClick={play}>Start the show</button>
+          <button className="second" id="start" onClick={start}>Take the tour yourself</button>
+        </div>
       </div>
     </header>
   );
 }
 
+/** Says who has the mouse during the show, and gives it back to the hand. */
+export function Usher() {
+  const { active, playing, play } = useTour("show");
+  const bar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (active) bar.current?.showPopover();
+    else bar.current?.hidePopover();
+  }, [active]);
+  return (
+    <div ref={bar} className="usher" popover="manual" role="status">
+      {playing ? <>Playing by itself. <span className="mouse">Move the mouse</span><span className="tap">Tap</span> to take over.</> : <>You have it now. <button onClick={() => play()}>Let it play on</button></>}
+    </div>
+  );
+}
+
+export function Show() {
+  const { play } = useTour("show");
+  return (
+    <section className="show">
+      <div>
+        <h2>You write the steps, it does the demo</h2>
+        <ul>
+          <li><b>The page is real.</b> The hand presses your buttons and fills in your fields, and your app answers.</li>
+          <li><b>The user comes first.</b> One move of the mouse and the hand is gone. The tour stays on the same step.</li>
+          <li><b>The camera is one prop.</b> It zooms in on what is lit, flies to the next step and leaves the page as it was.</li>
+        </ul>
+        <button className="run" onClick={play}>Play it again</button>
+      </div>
+      <pre><code>{`const steps = [
+  {
+    target: "#write",
+    title: "It types",
+    content: "Into the real field.",
+    act: [
+      { type: "Everyone on stage" },
+      { on: "button" },
+    ],
+    advanceOn: "submit",
+  },
+  {
+    target: "#go",
+    title: "It clicks",
+    content: "Real buttons, real results.",
+    advanceOn: "click",
+  },
+];
+
+<TourProvider steps={steps} camera>
+
+const { play } = useTour();
+<button onClick={play}>Show me</button>`}</code></pre>
+    </section>
+  );
+}
+
 export function Stress({ slow, setSlow }: { slow: boolean; setSlow: (v: boolean) => void }) {
-  const tour = useTour();
+  const tour = useTour("default");
   const timers = useRef<number[]>([]);
   function hammer(e: MouseEvent) {
     timers.current.forEach(clearTimeout);
@@ -50,8 +109,9 @@ export function Stress({ slow, setSlow }: { slow: boolean; setSlow: (v: boolean)
 export interface Look {
   motion: "smooth" | "snappy" | "bouncy" | "gentle";
   effect: "none" | "beam" | "pulse";
+  camera: "still" | "flying";
 }
-const looks = { motion: ["smooth", "snappy", "bouncy", "gentle"], effect: ["none", "beam", "pulse"] } as const;
+const looks = { motion: ["smooth", "snappy", "bouncy", "gentle"], effect: ["none", "beam", "pulse"], camera: ["still", "flying"] } as const;
 
 export function Moves({ look, setLook }: { look: Look; setLook: (look: Look) => void }) {
   const { start } = useTour("moves");
@@ -62,10 +122,10 @@ export function Moves({ look, setLook }: { look: Look; setLook: (look: Look) => 
         <p>Quick and quiet for a tool people use all day, or a full show for a launch. One prop each.</p>
       </div>
       <div className="picks">
-        {(["motion", "effect"] as const).map((prop) => (
+        {(["motion", "effect", "camera"] as const).map((prop) => (
           <div key={prop} id={prop} role="group" aria-label={prop}>
             {looks[prop].map((value) => (
-              <button key={value} aria-pressed={look[prop] === value} onClick={() => setLook({ ...look, [prop]: value })}>{value}</button>
+              <button key={value} aria-label={prop === "camera" ? `${value} camera` : undefined} aria-pressed={look[prop] === value} onClick={() => setLook({ ...look, [prop]: value })}>{prop === "camera" ? `${value} camera` : value}</button>
             ))}
           </div>
         ))}
@@ -173,7 +233,7 @@ function Help() {
         <li><b>Crosses pages.</b> Give a step a route and pass your router.</li>
         <li><b>Remembers.</b> A finished tour stays away, and a reload goes on where it stopped.</li>
         <li><b>Respects people.</b> Works from the keyboard, returns focus, and stays still when reduced motion is on.</li>
-        <li><b>Stays small.</b> About 15 KB of JavaScript, gzipped, and nothing else to install.</li>
+        <li><b>Stays small.</b> About 20 KB of JavaScript, gzipped, and nothing else to install. The hand is another 3 KB, loaded when it is needed.</li>
       </ul>
     </section>
   );

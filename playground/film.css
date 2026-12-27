@@ -1,0 +1,10 @@
+.drawer { position: fixed; top: 0; right: 0; bottom: 0; width: 360px; padding: 28px 26px; background: #fff; box-shadow: -20px 0 60px rgb(20 40 60 / .18); display: flex; flex-direction: column; gap: 20px; translate: 110%; visibility: hidden; transition: translate .5s cubic-bezier(.2, .9, .3, 1), visibility 0s .5s; }
+.drawer.open { translate: 0; visibility: visible; transition-delay: 0s; }
+.drawer label { display: grid; gap: 6px; font-weight: 600; }
+.drawer input { height: 42px; padding: 0 12px; border: 1px solid #cfd6dd; border-radius: 9px; font: inherit; }
+#how { display: flex; gap: 8px; align-items: center; } #how span { font-weight: 600; margin-right: auto; }
+#how button { height: 38px; padding: 0 15px; border: 1px solid #cfd6dd; border-radius: 19px; background: none; font: inherit; cursor: pointer; transition: background .2s, color .2s; }
+#how button.on { background: #17324a; border-color: #17324a; color: #fff; }
+.bars i { transition: height .9s cubic-bezier(.3, 1.4, .5, 1); }
+.new { animation: come 1.1s; } @keyframes come { from { background: #ffd9c9; } }
+.free { position: fixed; inset: 18px auto auto 50%; translate: -50%; margin: 0; border: 0; padding: 9px 16px; border-radius: 20px; background: #14161c; color: #fff; font: 600 14px system-ui, sans-serif; }

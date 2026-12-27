@@ -1,14 +1,14 @@
 import "@fontsource-variable/archivo/standard.css";
 import "followspot/styles.css";
 import "./site.css";
-import { TourProvider, type TourStep } from "followspot";
+import { TourProvider, type TourProviderProps, type TourStep } from "followspot";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Console } from "./console.tsx";
-import { Code, Gels, Hero, Moves, Rehearsal, Stress, gels, type Look } from "./sections.tsx";
+import { Code, Gels, Hero, Moves, Rehearsal, Show, Stress, Usher, gels, type Look } from "./sections.tsx";
 
 const steps: TourStep[] = [
-  { target: "#move", title: "It lands on a word", content: "The light takes the size and corners of whatever it points at." },
+  { target: "#word", title: "It lands on a word", content: "The light takes the size and corners of whatever it points at." },
   { target: "#go", title: "Then a round button", content: "Same light, new shape. It never fades out and back in." },
   { target: "#fader-3", title: "Then a tall fader", content: "Go on, drag it. What is lit stays usable during the tour." },
   { target: "#cue-19", title: "Then row 19 of a list", content: "The list and the page scroll together with the light, as one movement." },
@@ -16,7 +16,19 @@ const steps: TourStep[] = [
   { target: "#install", title: "And that is the tour", content: "Press Done and it goes back to the button it came from." },
 ];
 
-const tours: Record<string, TourStep[]> = {
+const tours: TourProviderProps["tours"] = {
+  show: {
+    camera: true,
+    steps: [
+      { target: "#fader-2", title: "It works the desk", content: "That is a real fader on a real page. No video.", advanceOn: "change", act: { type: "100" } },
+      { target: "#write", title: "It types", content: "One letter after the other, like you would.", advanceOn: "submit", act: [{ type: "Everyone on stage" }, { on: "button" }] },
+      { target: "#cue-new", title: "And the page answers", content: "The new cue is next in line." },
+      { target: "#go", title: "So it presses GO", content: "Watch the stage.", advanceOn: "click" },
+      { target: ".stage", title: "Everyone on stage", content: "Nobody recorded this. It just happened in your browser." },
+      { target: "#gels", title: "A different colour", content: "The tour follows the design of the page, even in the middle of it.", advanceOn: "click", act: { on: "button:nth-child(3)" } },
+      { target: "#install", title: "Your app can do this", content: "One package. The camera and the hand are in it." },
+    ],
+  },
   split: [
     { target: "#fader-1", title: "One fader", content: "So far, one light on one thing." },
     { target: "#fader-1", also: ["#fader-2", "#fader-3", "#fader-4"], title: "All four", content: "The light splits and lands on each of them." },
@@ -61,17 +73,19 @@ const hints: Record<string, TourStep> = {
 function App() {
   const [gel, setGel] = useState(gels[0]!);
   const [slow, setSlow] = useState(false);
-  const [look, setLook] = useState<Look>({ motion: "smooth", effect: "none" });
+  const [look, setLook] = useState<Look>({ motion: "smooth", effect: "none", camera: "still" });
   return (
-    <TourProvider steps={steps} tours={tours} hints={hints} speed={slow ? 0.2 : 1} {...look} celebrate>
+    <TourProvider steps={steps} tours={tours} hints={hints} speed={slow ? 0.2 : 1} motion={look.motion} effect={look.effect} camera={look.camera === "flying"} celebrate>
       <style>{`:root { --gel: ${gel.color}; --gel-ink: ${gel.ink}; --gel-dim: ${gel.dim}; }`}</style>
       <Hero />
       <Console />
+      <Show />
       <Stress slow={slow} setSlow={setSlow} />
       <Moves look={look} setLook={setLook} />
       <Rehearsal />
       <Gels gel={gel} setGel={setGel} />
       <Code />
+      <Usher />
       <footer>
         <span>MIT licensed</span>
         <a href="https://github.com/fraudenwp/followspot">GitHub</a>

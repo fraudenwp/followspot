@@ -26,10 +26,14 @@ export interface TourControls {
   isFirst: boolean;
   /** The tour ends after the open step. False if its `next` is a function, since that is only asked on the way out. */
   isLast: boolean;
+  /** A hand goes through the tour by itself, see `play`. */
+  playing: boolean;
   /** How the tour ended, undefined if it did not run yet. Stays "done" once it was finished. */
   seen: EndReason | undefined;
   /** Pass the trigger, or use it directly as `onClick={start}`, to open the tour from that element. */
   start: (from?: Element | SyntheticEvent | null, at?: number | string) => void;
+  /** Like `start`, but a hand goes through the tour by itself, until the user moves the mouse, taps or presses a key. */
+  play: (from?: Element | SyntheticEvent | null, at?: number | string) => void;
   next: () => void;
   /** Back to the step the user came from. */
   prev: () => void;
@@ -53,7 +57,7 @@ export interface CardProps extends TourControls {
 type Passed =
   | "steps" | "tours" | "hints" | "remember" | "resume" | "navigate" | "basePath" | "wait" | "onEnd" | "onStepChange" | "onMissing" | "speed"
   | "closable" | "dim" | "outside" | "progress" | "keyboard" | "padding" | "radius" | "width" | "scroll" | "scrollOffset" | "motion"
-  | "effect" | "celebrate" | "autoPlay";
+  | "effect" | "celebrate" | "autoPlay" | "camera";
 
 export interface TourProviderProps extends Pick<TourOptions<TourStep>, Passed> {
   /** Starts a tour by itself, by name or `true` for the first one. Not again once it was seen, if `remember` is set. */
@@ -80,17 +84,22 @@ function useControls({ engine, state, stepsOf }: Shared, name?: string): TourCon
   const index = mine ? state.index : -1;
   const isFirst = mine && state.isFirst;
   const isLast = mine && state.isLast;
+  const playing = mine && state.playing;
   const total = stepsOf(tour).length;
   const seen = state.seen[tour];
   const start = useCallback<TourControls["start"]>(
     (from, at) => engine.start(from && "currentTarget" in from ? (from.currentTarget as Element) : from, at, name),
     [engine, name],
   );
+  const play = useCallback<TourControls["play"]>(
+    (from, at) => engine.play(from && "currentTarget" in from ? (from.currentTarget as Element) : from, at, name),
+    [engine, name],
+  );
   const forget = useCallback(() => engine.forget(tour), [engine, tour]);
   return useMemo(() => {
     const { next, prev, goTo, nudge, skip, end, highlight } = engine;
-    return { active, tour, index, total, isFirst, isLast, seen, start, next, prev, goTo, nudge, skip, end, forget, highlight };
-  }, [engine, active, tour, index, total, isFirst, isLast, seen, start, forget]);
+    return { active, tour, index, total, isFirst, isLast, playing, seen, start, play, next, prev, goTo, nudge, skip, end, forget, highlight };
+  }, [engine, active, tour, index, total, isFirst, isLast, playing, seen, start, play, forget]);
 }
 
 /** Without a name the controls follow whichever tour runs, and `start` opens the first one. */
@@ -182,6 +191,7 @@ export function TourProvider(props: TourProviderProps) {
       get motion() { return latest.current.motion; },
       get effect() { return latest.current.effect; },
       get autoPlay() { return latest.current.autoPlay; },
+      get camera() { return latest.current.camera; },
       get celebrate() { return latest.current.celebrate; },
       onStepChange: (change) => latest.current.onStepChange?.(change),
       onEnd: (result) => latest.current.onEnd?.(result),

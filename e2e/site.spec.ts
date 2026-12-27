@@ -6,7 +6,7 @@ test("the site tours itself", async ({ page }) => {
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("http://localhost:5401/");
   await page.locator("#start").click();
-  for (const id of ["#move", "#go", "#fader-3", "#cue-19", "#gels", "#install"]) {
+  for (const id of ["#word", "#go", "#fader-3", "#cue-19", "#gels", "#install"]) {
     await expect.poll(() => page.evaluate((s) => {
       const a = document.querySelector(s)!.getBoundingClientRect();
       const b = document.querySelector(".fs-ring")!.getBoundingClientRect();
@@ -20,13 +20,35 @@ test("the site tours itself", async ({ page }) => {
     await page.locator(".fs-next").click();
   }
   await expect(page.locator(".fs-root")).toHaveCount(0);
-  await expect(page.locator("#start")).toHaveCSS("background-color", "rgb(31, 143, 95)");
+  await expect(page.locator("#play")).toHaveCSS("background-color", "rgb(31, 143, 95)");
 
   await page.getByRole("button", { name: "Mash Next and Back" }).click();
   await expect(page.locator("#fs-title")).toHaveText("Then a tall fader", { timeout: 6000 });
   await page.waitForTimeout(600);
   await expect(page.locator("#fs-title")).toHaveText("Then a tall fader");
   await expect(page.locator(".fs-pane")).toHaveCount(1);
+  expect(errors).toEqual([]);
+});
+
+test("the show plays itself, and the user can take it and give it back", async ({ page }) => {
+  test.setTimeout(60_000);
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("http://localhost:5401/");
+  await page.locator("#play").click();
+  await expect(page.locator(".usher")).toContainText("Playing by itself");
+  await expect(page.locator("#fader-2 output")).toHaveText("100", { timeout: 10_000 });
+  await expect(page.locator("#fs-title").last()).toHaveText("It types");
+  await page.mouse.move(300, 300);
+  await page.mouse.move(500, 400, { steps: 8 });
+  await expect(page.locator(".usher")).toContainText("You have it now");
+  await page.getByRole("button", { name: "Let it play on" }).click();
+  await expect(page.locator(".usher")).toContainText("Playing by itself");
+  await expect(page.locator("#cue-new")).toContainText("Everyone on stage", { timeout: 10_000 });
+  await expect(page.locator(".stage span")).toHaveText("Cue 6. Everyone on stage", { timeout: 15_000 });
+  await expect(page.locator("#play")).toHaveCSS("background-color", "rgb(232, 69, 127)", { timeout: 15_000 });
+  await expect(page.locator(".fs-root")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator(".usher")).toBeHidden();
   expect(errors).toEqual([]);
 });
 

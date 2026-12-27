@@ -1,10 +1,10 @@
 # followspot
 
-[![A light moves from a headline to a round button and splits over four faders. Then it comes down as a beam, and the tour ends in confetti](.github/demo.gif)](https://fraudenwp.github.io/followspot/)
+[![The camera flies over a lighting desk while a hand pulls a fader, types a cue, adds it to the list and presses GO. The page changes colour on the way, and the tour ends in confetti](.github/demo.gif)](https://fraudenwp.github.io/followspot/)
 
 **[Try the demo](https://fraudenwp.github.io/followspot/)** or **[read the guide](https://fraudenwp.github.io/followspot/docs/)**
 
-Product tours that move well. A followspot is the stage light that tracks a performer, and that is what this does: one light travels from element to element, changes shape on the way, and scrolls the page with it.
+Product tours that play themselves. A camera flies through your real page while a hand clicks and types, and as soon as the user touches the mouse the tour is theirs. A followspot is the stage light that tracks a performer: one light travels from element to element, changes shape on the way, and scrolls the page with it.
 
 For React 18 and up, Next.js, Vue 3, Svelte 5 and plain JavaScript. No runtime dependencies.
 
@@ -46,6 +46,8 @@ For [Vue](https://fraudenwp.github.io/followspot/docs/#vue) import from `follows
 
 ## What it does
 
+- [Plays itself](https://fraudenwp.github.io/followspot/docs/#a-tour-that-plays-itself): a hand presses your real buttons and fills in your real fields, until the user takes over.
+- [Films the page](https://fraudenwp.github.io/followspot/docs/#camera): the camera zooms in on what is lit and flies to the next step.
 - [Goes from page to page](https://fraudenwp.github.io/followspot/docs/#tours-across-pages) with your router, and waits for things that load late.
 - [Lets the user do the step](https://fraudenwp.github.io/followspot/docs/#letting-the-user-do-it): a click on the real button moves the tour on, and a menu that opens gets lit too.
 - [Asks a question](https://fraudenwp.github.io/followspot/docs/#different-paths) and takes a different path for each answer.

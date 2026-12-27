@@ -1,7 +1,7 @@
 {
   "name": "followspot",
-  "version": "0.13.0",
-  "description": "Product tours that move well. A light that travels between elements, for React, Vue, Svelte and plain JavaScript.",
+  "version": "0.14.0",
+  "description": "Product tours that play themselves. A camera and a hand that clicks and types, for React, Vue, Svelte and plain JavaScript.",
   "keywords": [
     "product tour",
     "onboarding",

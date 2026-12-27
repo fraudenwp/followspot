@@ -271,7 +271,7 @@ const tours = {
 };
 ```
 
-This works for `closable`, `dim`, `outside`, `keyboard`, `progress`, `padding`, `radius`, `width`, `wait`, `scroll`, `scrollOffset`, `motion`, `effect`, `autoPlay` and `celebrate`.
+This works for `closable`, `dim`, `outside`, `keyboard`, `progress`, `padding`, `radius`, `width`, `wait`, `scroll`, `scrollOffset`, `motion`, `effect`, `autoPlay`, `camera` and `celebrate`.
 
 ## Showing a tour once
 
@@ -352,6 +352,38 @@ On pages with `dir="rtl"` everything is mirrored, including the arrow keys and t
 
 With reduced motion turned on in the system, the light jumps straight to its target and there are no rings or confetti.
 
+## Camera
+
+```tsx
+<TourProvider steps={steps} camera>
+```
+
+The page zooms in on what is lit, flies to the next step and is out of focus around the light. It is your real page the whole time, so everything in it still works. A step with `camera: false` shows the whole page.
+
+Menus and native `<dialog>` elements are shown at their normal size. On very full pages, and on devices that cannot keep up, the camera leaves out the tilt and then the blur.
+
+## A tour that plays itself
+
+`play` starts a tour like `start` does, but a hand goes through it by itself. It really clicks and types. As soon as the user moves the mouse, taps or presses a key, the hand is gone and the tour goes on from there as usual.
+
+```tsx
+const steps = [
+  { target: "#new", title: "One button", content: "Everything starts here.", advanceOn: "click" },
+  { target: "#city", title: "Where to?", content: "Type a city.", advanceOn: "change", act: { type: "Lisbon" } },
+  { target: "#way", title: "Pick a way", content: "The price follows.", advanceOn: "click", act: { on: "[data-way=sea]" } },
+  { target: "#list", title: "There it is", content: "On the list a moment later." },
+];
+
+const { play, playing } = useTour();
+<button onClick={play}>Show me</button>
+```
+
+`act` is what the hand does on a step: `"click"`, `{ type }` to type into the target or pull a slider to that value, `{ on }` for something else to press or type into, or a list of these. Steps with `advanceOn: "click"` are clicked without it. On all others the hand waits until the card can be read, and presses Next.
+
+Since the clicks are real, so is what they do. Play it on demo data, or leave out the step that sends the invoice. A browser does not open file pickers or its own date pickers for a click like this.
+
+`playing` is true while the hand is there. Calling `play` again during the tour brings it back. With reduced motion turned on in the system, `play` is the same as `start` and there is no camera.
+
 ## Styling
 
 Override the variables on `:root`: `--fs-dim`, `--fs-bg`, `--fs-text`, `--fs-muted`, `--fs-accent`, `--fs-on-accent`, `--fs-radius`, `--fs-font`. `--fs-hint-z` is the `z-index` of the dots, 40 by default.
@@ -390,6 +422,8 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | `require` | Function. The tour does not go on unless it returns `true`. A string is shown in the card. |
 | `focus` | `true` puts the cursor in the target, or in the first field inside it. |
 | `cursor` | `true` shows a pointer that goes to the target and clicks it, as a demonstration. Goes well with `advanceOn`. |
+| `act` | What the hand does on this step. See [A tour that plays itself](#a-tour-that-plays-itself). |
+| `camera` | `false` shows the whole page during this step, in a tour with `camera`. |
 | `interactive` | `false` blocks clicks on the lit element. |
 | `dim` | `false` keeps the page bright and usable. See [Without the dark](#without-the-dark). |
 | `before`, `after` | See [Letting the user do it](#letting-the-user-do-it). |
@@ -420,6 +454,7 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | `progress` | `"dots"`, `"text"` or `"none"`. Dots by default, text above eight steps. |
 | `labels` | `{ next, back, done, skip, close, progress, hint, ticked, open }`. `progress` is a function: `(current, total) => string`. The last three are for screen readers. |
 | `motion`, `effect`, `celebrate` | See [Motion and effects](#motion-and-effects). |
+| `camera` | Zooms in on what is lit. See [Camera](#camera). |
 | `autoPlay` | Milliseconds per step. Moves on by itself, waits while the mouse is on the card, and stops for good once the user presses a key or touches the card. The last step stays open. |
 | `dim`, `padding`, `radius`, `width`, `scroll`, `scrollOffset` | Defaults for every step. |
 | `wait` | Milliseconds to wait for a missing target. Default 3000. |
@@ -427,4 +462,4 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 
 ## useTour
 
-`useTour()` returns `start`, `next`, `prev`, `goTo`, `nudge`, `skip`, `end`, `forget`, `highlight`, `active`, `tour`, `index`, `total`, `isFirst`, `isLast` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
+`useTour()` returns `start`, `play`, `next`, `prev`, `goTo`, `nudge`, `skip`, `end`, `forget`, `highlight`, `active`, `tour`, `index`, `total`, `isFirst`, `isLast`, `playing` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.

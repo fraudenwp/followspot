@@ -15,6 +15,8 @@ export interface TourStep extends Anchor {
 interface Actions {
   /** Pass the trigger, or use it directly as `@click="start"`, to open the tour from that element. */
   start: (from?: Element | Event | null, at?: number | string) => void;
+  /** Like `start`, but a hand goes through the tour by itself, until the user moves the mouse, taps or presses a key. */
+  play: (from?: Element | Event | null, at?: number | string) => void;
   next: () => void;
   /** Back to the step the user came from. */
   prev: () => void;
@@ -42,6 +44,8 @@ interface Status {
   isFirst: boolean;
   /** The tour ends after the open step. False if its `next` is a function, since that is only asked on the way out. */
   isLast: boolean;
+  /** A hand goes through the tour by itself, see `play`. */
+  playing: boolean;
   /** How the tour ended, undefined if it did not run yet. Stays "done" once it was finished. */
   seen: EndReason | undefined;
 }
@@ -75,8 +79,10 @@ function controls({ engine, state, stepsOf }: Shared, name?: string): TourContro
     total: computed(() => stepsOf(tour.value).length),
     isFirst: computed(() => mine.value && state.value.isFirst),
     isLast: computed(() => mine.value && state.value.isLast),
+    playing: computed(() => mine.value && state.value.playing),
     seen: computed(() => state.value.seen[tour.value]),
     start: (from, at) => engine.start(from && "currentTarget" in from ? (from.currentTarget as Element | null) : from, at, name),
+    play: (from, at) => engine.play(from && "currentTarget" in from ? (from.currentTarget as Element | null) : from, at, name),
     forget: () => engine.forget(tour.value),
     next, prev, goTo, nudge, skip, end, highlight,
   };
@@ -173,6 +179,7 @@ export const TourProvider = defineComponent({
     motion: any<Options["motion"]>(String, Object),
     effect: String as PropType<Options["effect"]>,
     celebrate: Boolean,
+    camera: flag,
     autoPlay: Number,
     speed: Number,
     // These are what `@end`, `@step-change` and `@missing` set.
@@ -235,8 +242,8 @@ export const TourProvider = defineComponent({
         const step = shared.stepsOf(tour)[index];
         if (!step) return [];
         if (slots.card) {
-          const { next, prev, goTo, nudge, skip, end, start, forget, highlight } = all;
-          const card = { ...place, step, index, tour, active: all.active.value, total: all.total.value, seen: all.seen.value, next, prev, goTo, nudge, skip, end, start, forget, highlight };
+          const { next, prev, goTo, nudge, skip, end, start, play, forget, highlight } = all;
+          const card = { ...place, step, index, tour, active: all.active.value, total: all.total.value, playing: all.playing.value, seen: all.seen.value, next, prev, goTo, nudge, skip, end, start, play, forget, highlight };
           return [h(Teleport, { key: `${key}`, to: slot.body }, slots.card(card satisfies CardProps))];
         }
         return [

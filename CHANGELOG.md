@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0
+
+- Tours can play themselves. `play()` starts a hand that presses your buttons, fills in your fields and drags your sliders. The first move of the mouse, key or touch gives the tour to the user, and `play()` hands it back.
+- `act` says what the hand does on a step: `"click"`, `{ type: "Hello" }`, or a list of them. Steps with `advanceOn: "click"` need nothing extra.
+- `camera` films the page: it zooms in on what is lit, flies to the next step and blurs what is behind. `camera: false` on a step keeps the page still.
+- `playing` in the tour state, `useTour()` and the Svelte store.
+- With reduced motion there is no camera, and `play()` is a normal start.
+
 ## 0.13.0
 
 - `dim: false` leaves the page bright and usable during a step, a tour or all of them.
