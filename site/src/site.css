@@ -6,26 +6,35 @@
 }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 "Archivo Variable", system-ui, sans-serif; }
-#root { max-width: 1240px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 48px); }
+#root { --side: clamp(18px, 4vw, 48px); display: grid; grid-template-columns: minmax(var(--side), 1fr) minmax(0, 1144px) minmax(var(--side), 1fr); }
+#root > * { grid-column: 2; min-width: 0; }
 h1, h2 { margin: 0; font-stretch: 118%; font-weight: 780; letter-spacing: -0.035em; text-wrap: balance; }
-h1 { font-size: clamp(42px, 8.2vw, 106px); line-height: 0.95; }
+h1 { font-size: clamp(42px, 8.4vw, 116px); line-height: 0.95; }
 h2 { font-size: clamp(30px, 4.2vw, 52px); line-height: 1.02; }
 p { margin: 0; color: var(--soft); max-width: 54ch; text-wrap: pretty; }
 a { color: inherit; text-underline-offset: 3px; }
 button { font: inherit; color: inherit; cursor: pointer; border: 0; background: none; }
 :focus-visible { outline: 3px solid var(--gel); outline-offset: 3px; }
 
-.hero nav { display: flex; gap: 26px; padding: 26px 0 clamp(40px, 7vw, 84px); font-weight: 560; }
+#root > .hero { grid-column: 1 / -1; }
+.hero { position: relative; overflow: hidden; display: flex; flex-direction: column; align-items: center; min-height: min(100svh, 940px); padding: 0 var(--side) clamp(190px, 27svh, 260px); background: radial-gradient(120% 90% at 50% 100%, #1b1160, #0b0628 70%); color: #fff; text-align: center; }
+.hero > * { position: relative; }
+.hero canvas { position: absolute; inset: 0; width: 100%; height: 100%; filter: blur(9px); }
+.hero nav { display: flex; gap: 26px; width: 100%; max-width: 1144px; padding: 26px 0; font-weight: 560; }
 .hero nav b { margin-right: auto; font-stretch: 118%; font-weight: 780; letter-spacing: -0.02em; font-size: 20px; }
+.hero h1 { margin: auto 0 -0.02em; padding: 0.3em 0 0.2em; color: transparent; background: #6d62bd; background-blend-mode: screen; -webkit-background-clip: text; background-clip: text; }
 #word { display: inline-block; border-radius: 18px; padding: 0 0.04em; }
-.lead { display: flex; align-items: center; justify-content: space-between; gap: 28px 48px; flex-wrap: wrap; margin: clamp(26px, 4vw, 44px) 0; }
-.lead p { font-size: clamp(18px, 1.7vw, 21px); }
-.cta { height: 64px; padding: 0 34px; border-radius: 32px; background: var(--gel); color: var(--gel-ink); font-size: 20px; font-weight: 680; transition: background 0.3s, scale 0.15s; }
-.ways { display: flex; flex-wrap: wrap; gap: 12px; }
-.second { height: 64px; padding: 0 28px; border: 2px solid var(--ink); border-radius: 32px; font-size: 18px; font-weight: 640; }
+.hero p { margin: 14px 0 30px; color: #c9c4f0; font-size: clamp(18px, 1.7vw, 21px); }
+.hero .ways { margin-bottom: auto; }
+.hero .hand { position: absolute; top: 0; left: 0; width: 38px; height: 38px; overflow: visible; pointer-events: none; transition: opacity 0.3s; filter: drop-shadow(0 4px 7px rgb(0 0 0 / 0.5)); }
+.hand path { fill: #14161c; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
+.hero :focus-visible { outline-color: #fff; }
+.cta { height: 64px; box-shadow: 0 0 0 1.5px rgb(255 255 255 / 0.28); padding: 0 34px; border-radius: 32px; background: var(--gel); color: var(--gel-ink); font-size: 20px; font-weight: 680; transition: background 0.3s, scale 0.15s; }
+.ways { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px; }
+.second { height: 64px; padding: 0 28px; border: 2px solid #8f86d8; border-radius: 32px; font-size: 18px; font-weight: 640; }
 .cta:active, .go:active { scale: 0.96; }
 
-.console { display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 26px; padding: 22px; border-radius: 28px; background: var(--panel); }
+.console { position: relative; margin-top: calc(-1 * clamp(140px, 21svh, 200px)); box-shadow: 0 24px 70px rgb(11 6 40 / 0.28); display: grid; grid-template-columns: 1.25fr 1fr 1fr; gap: 26px; padding: 22px; border-radius: 28px; background: var(--panel); }
 .stage { position: relative; overflow: hidden; min-height: 330px; border-radius: 14px; background: #0f0a33; }
 .stage::after { content: ""; position: absolute; inset: auto 0 0; height: 26%; background: rgb(255 255 255 / 0.05); }
 .stage i {

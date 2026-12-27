@@ -5,7 +5,8 @@ import { TourProvider, type TourProviderProps, type TourStep } from "followspot"
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Console } from "./console.tsx";
-import { Code, Gels, Hero, Moves, Rehearsal, Show, Stress, Usher, gels, type Look } from "./sections.tsx";
+import { Hero } from "./hero.tsx";
+import { Code, Gels, Moves, Rehearsal, Show, Stress, Usher, gels, type Look } from "./sections.tsx";
 
 const steps: TourStep[] = [
   { target: "#word", title: "It lands on a word", content: "The light takes the size and corners of whatever it points at." },

@@ -10,32 +10,14 @@ export const gels = [
 ];
 type Gel = (typeof gels)[number];
 
-export function Hero() {
-  const { start } = useTour("default");
-  const { play } = useTour("show");
-  return (
-    <header className="hero">
-      <nav><b>followspot</b><a href="./docs/">Guide</a><a href="https://github.com/fraudenwp/followspot">GitHub</a></nav>
-      <h1>Product tours that <span id="word">play</span> themselves</h1>
-      <div className="lead">
-        <p>A camera flies through your real page while a hand clicks and types. Touch the mouse and the tour is yours. For React, Vue, Svelte and plain JavaScript.</p>
-        <div className="ways">
-          <button className="cta" id="play" onClick={play}>Start the show</button>
-          <button className="second" id="start" onClick={start}>Take the tour yourself</button>
-        </div>
-      </div>
-    </header>
-  );
-}
-
 /** Says who has the mouse during the show, and gives it back to the hand. */
 export function Usher() {
   const { active, playing, play } = useTour("show");
   const bar = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    if (active) bar.current?.showPopover();
-    else bar.current?.hidePopover();
-  }, [active]);
+    if (!active) bar.current?.hidePopover();
+    else if (playing && !bar.current?.matches(":popover-open")) bar.current?.showPopover();
+  }, [active, playing]);
   return (
     <div ref={bar} className="usher" popover="manual" role="status">
       {playing ? <>Playing by itself. <span className="mouse">Move the mouse</span><span className="tap">Tap</span> to take over.</> : <>You have it now. <button onClick={() => play()}>Let it play on</button></>}

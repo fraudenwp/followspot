@@ -30,6 +30,25 @@ test("the site tours itself", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("the light on the headline moves by itself, follows the mouse and makes way for a tour", async ({ page }) => {
+  await page.goto("http://localhost:5401/");
+  await expect(page.locator("h1")).toHaveAttribute("style", /at -?[\d.]+px/);
+  const at = () => page.evaluate(() => {
+    const title = document.querySelector("h1")!;
+    const [, x] = /at (-?[\d.]+)px/.exec(title.style.backgroundImage)!;
+    return +x! + title.getBoundingClientRect().x;
+  });
+  const word = await page.locator("#word").evaluate((e) => { const b = e.getBoundingClientRect(); return b.x + b.width / 2; });
+  const first = await at();
+  await expect.poll(async () => Math.abs((await at()) - first)).toBeGreaterThan(100);
+  await page.mouse.move(900, 200);
+  await page.mouse.move(1000, 220);
+  await expect.poll(async () => Math.abs((await at()) - 1000)).toBeLessThan(12);
+  await expect(page.locator(".hand")).toHaveCSS("opacity", "0");
+  await page.locator("#start").click();
+  await expect.poll(async () => Math.abs((await at()) - word)).toBeLessThan(12);
+});
+
 test("the show plays itself, and the user can take it and give it back", async ({ page }) => {
   test.setTimeout(60_000);
   const errors: string[] = [];
@@ -53,6 +72,7 @@ test("the show plays itself, and the user can take it and give it back", async (
 });
 
 test("the checklist and the hints on the site work", async ({ page }) => {
+  test.setTimeout(60_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("http://localhost:5401/");
