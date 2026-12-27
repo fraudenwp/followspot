@@ -47,16 +47,17 @@ For [Vue](https://fraudenwp.github.io/followspot/docs/#vue) import from `follows
 ## What it does
 
 - [Goes from page to page](https://fraudenwp.github.io/followspot/docs/#tours-across-pages) with your router, and waits for things that load late.
-- [Lets the user do the step](https://fraudenwp.github.io/followspot/docs/#letting-the-user-do-it): a click on the real button moves the tour on.
+- [Lets the user do the step](https://fraudenwp.github.io/followspot/docs/#letting-the-user-do-it): a click on the real button moves the tour on, and a menu that opens gets lit too.
 - [Asks a question](https://fraudenwp.github.io/followspot/docs/#different-paths) and takes a different path for each answer.
 - [Remembers who has seen what](https://fraudenwp.github.io/followspot/docs/#showing-a-tour-once), in the browser or in your own database, and goes on after a reload.
 - Has [hints](https://fraudenwp.github.io/followspot/docs/#hints), a [checklist](https://fraudenwp.github.io/followspot/docs/#checklist) and a [single highlight](https://fraudenwp.github.io/followspot/docs/#a-single-highlight) for when a tour is too much.
 - Lights several things at once, comes down as a [beam, or ends in confetti](https://fraudenwp.github.io/followspot/docs/#motion-and-effects).
 - Follows your [colours and dark theme](https://fraudenwp.github.io/followspot/docs/#styling), or draws a card you made yourself.
 - Works with the keyboard, screen readers, reduced motion, touch and right-to-left pages.
+- Can [leave the page bright](https://fraudenwp.github.io/followspot/docs/#without-the-dark) and usable, for tips that should not stop anyone.
 - Comes with [devtools](https://fraudenwp.github.io/followspot/docs/#devtools) that find steps whose target is gone.
 
-All options are in the [guide](https://fraudenwp.github.io/followspot/docs/).
+All options are in the [guide](https://fraudenwp.github.io/followspot/docs/). There are also pages on moving from [React Joyride](https://fraudenwp.github.io/followspot/docs/from-joyride/) and [Shepherd.js](https://fraudenwp.github.io/followspot/docs/from-shepherd/).
 
 ## Development
 
@@ -71,7 +72,7 @@ The playground runs the same tour with followspot, driver.js and modern-tour, so
 
 The website is in `site`. Start it with `pnpm build` and `pnpm --filter site dev`.
 
-The guide is written in `docs/guide.md` and built into the website.
+The guides are written in `docs` and built into the website.
 
 ## License
 

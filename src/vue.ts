@@ -5,7 +5,7 @@ import {
 import { live } from "./live.ts";
 import { createTour, listOf, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
-export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourSetup, Trigger } from "./tour.ts";
+export type { Align, Choice, EndReason, Labels, Motion, Padding, Progress, Side, Store, Target, TourSetup, Trigger } from "./tour.ts";
 
 export interface TourStep extends Anchor {
   title: string | (() => VNodeChild);
@@ -161,10 +161,11 @@ export const TourProvider = defineComponent({
     labels: Object as PropType<Labels>,
     wait: Number,
     closable: flag,
+    dim: flag,
     outside: String as PropType<Options["outside"]>,
     progress: String as PropType<Options["progress"]>,
     keyboard: flag,
-    padding: Number,
+    padding: any<Options["padding"]>(Number, Object),
     radius: Number,
     width: Number,
     scroll: flag,

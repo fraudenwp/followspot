@@ -6,12 +6,13 @@ import { defineConfig, type Plugin } from "vite";
 
 const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
-// Writes docs/guide.md into the docs page at build time, so that page needs no script.
+// Writes a guide from docs into its page at build time, so that page needs no script.
 const guide: Plugin = {
   name: "guide",
-  configureServer: (server) => void server.watcher.add(file("../docs/guide.md")),
+  configureServer: (server) => void server.watcher.add(file("../docs")),
   async transformIndexHtml(html) {
-    if (!html.includes("<!--guide-->")) return html;
+    const [mark, name] = html.match(/<!--guide:(.+?)-->/) ?? [];
+    if (!mark) return html;
     const toc: string[] = [];
     const marked = new Marked({
       async: true,
@@ -35,8 +36,8 @@ const guide: Plugin = {
         },
       },
     });
-    const body = await marked.parse(readFileSync(file("../docs/guide.md"), "utf8"));
-    return html.replace("<!--guide-->", () => body).replace("<!--toc-->", () => toc.join(""));
+    const body = await marked.parse(readFileSync(file(`../docs/${name}.md`), "utf8"));
+    return html.replace(mark, () => body).replace("<!--toc-->", () => toc.join(""));
   },
 };
 
@@ -44,5 +45,5 @@ export default defineConfig({
   // Relative paths, so the build works on a subpath such as GitHub Pages.
   base: "./",
   plugins: [guide],
-  build: { rolldownOptions: { input: [file("index.html"), file("docs/index.html")] } },
+  build: { rolldownOptions: { input: ["index.html", "docs/index.html", "docs/from-joyride/index.html", "docs/from-shepherd/index.html"].map(file) } },
 });

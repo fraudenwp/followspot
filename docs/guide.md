@@ -1,6 +1,6 @@
 # Guide
 
-How to set followspot up, and everything it can do. The [demo](https://fraudenwp.github.io/followspot/) shows most of it running.
+How to set followspot up, and everything it can do. The [demo](https://fraudenwp.github.io/followspot/) shows most of it running. If you use another library now, see [moving from React Joyride](https://fraudenwp.github.io/followspot/docs/from-joyride/) or [from Shepherd.js](https://fraudenwp.github.io/followspot/docs/from-shepherd/).
 
 ## Getting started
 
@@ -205,6 +205,18 @@ A step whose target is gone is easy to overlook, so let the provider tell you:
 <TourProvider steps={steps} onMissing={({ tour, index, target }) => report(`${tour} ${index}: ${target}`)}>
 ```
 
+It is also called when a target goes away while its step is open. `lost` is `true` then.
+
+## Without the dark
+
+`dim: false` leaves the page as it is. The target gets a ring in your accent colour, and everything on the page can be clicked, scrolled and typed in. Good for a tip that should not stop anyone.
+
+```tsx
+{ target: "#filters", title: "New filters", content: "Try one, the list follows.", dim: false }
+```
+
+It works on a step, a tour or the provider. When only some steps have it, the dark fades in and out between them.
+
 ## Different paths
 
 Ask a question, and go on with the steps that fit the answer.
@@ -259,7 +271,7 @@ const tours = {
 };
 ```
 
-This works for `closable`, `outside`, `keyboard`, `progress`, `padding`, `radius`, `width`, `wait`, `scroll`, `scrollOffset`, `motion`, `effect`, `autoPlay` and `celebrate`.
+This works for `closable`, `dim`, `outside`, `keyboard`, `progress`, `padding`, `radius`, `width`, `wait`, `scroll`, `scrollOffset`, `motion`, `effect`, `autoPlay` and `celebrate`.
 
 ## Showing a tour once
 
@@ -363,10 +375,11 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | Field | |
 | --- | --- |
 | `title`, `content` | Text or JSX. |
-| `target` | CSS selector, element, React ref, or a function that returns an element. Without one the card is centred. |
+| `target` | CSS selector, element, React ref, or a function that returns an element. Without one the card is centred. `"my-menu >>> button"` looks inside the shadow root of `my-menu`. |
 | `also` | More targets to light in the same step. The light splits to reach them and joins up again afterwards. |
+| `beside` | The card goes next to this instead of `target`, for when it would cover something the user needs to see. |
 | `side`, `align` | `"bottom"`, `"top"`, `"right"` or `"left"`, and `"start"`, `"center"` or `"end"`. Another side is used if the card does not fit. |
-| `padding`, `radius` | Shape of the light. By default 8px around the target, with the target's own corners. |
+| `padding`, `radius` | Shape of the light. By default 8px around the target, with the target's own corners. `padding` can differ per side: `{ top: 20, left: 0 }`. |
 | `width` | Width of the card in pixels, for example to fit a picture. Default 328. |
 | `route` | Page the target is on. |
 | `id` | Name to reach the step by, from `next`, `choices`, `goTo` or `start`. |
@@ -378,6 +391,7 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | `focus` | `true` puts the cursor in the target, or in the first field inside it. |
 | `cursor` | `true` shows a pointer that goes to the target and clicks it, as a demonstration. Goes well with `advanceOn`. |
 | `interactive` | `false` blocks clicks on the lit element. |
+| `dim` | `false` keeps the page bright and usable. See [Without the dark](#without-the-dark). |
 | `before`, `after` | See [Letting the user do it](#letting-the-user-do-it). |
 | `optional` | Skip the step if its target is missing. |
 | `scroll` | `false` leaves the page where it is, even if the target is out of view. |
@@ -399,7 +413,7 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | `basePath` | Part of the address that your routes leave out, such as `basePath` in Next.js. |
 | `onEnd` | Gets `{ tour, completed, index, reason }`. The reason is `"done"`, `"skip"`, `"close"`, `"escape"` or `"outside"`. Calling `start` in here moves on to another tour. |
 | `onStepChange` | Gets `{ tour, index, previous }`. |
-| `onMissing` | Gets `{ tour, index, target }` when a target did not appear in time, also for `optional` steps. |
+| `onMissing` | Gets `{ tour, index, target, lost }` when a target did not appear in time, also for `optional` steps, or when it went away during its step. |
 | `closable` | `false` removes the close button, Skip and Escape. |
 | `outside` | What a click on the dark area does: `"ignore"` (default), `"close"` or `"next"`. |
 | `keyboard` | `false` turns off the arrow keys and Escape. |
@@ -407,7 +421,7 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | `labels` | `{ next, back, done, skip, close, progress, hint, ticked, open }`. `progress` is a function: `(current, total) => string`. The last three are for screen readers. |
 | `motion`, `effect`, `celebrate` | See [Motion and effects](#motion-and-effects). |
 | `autoPlay` | Milliseconds per step. Moves on by itself, waits while the mouse is on the card, and stops for good once the user presses a key or touches the card. The last step stays open. |
-| `padding`, `radius`, `width`, `scroll`, `scrollOffset` | Defaults for every step. |
+| `dim`, `padding`, `radius`, `width`, `scroll`, `scrollOffset` | Defaults for every step. |
 | `wait` | Milliseconds to wait for a missing target. Default 3000. |
 | `card` | Your own component for the whole card. Gets `step` and everything from `useTour()`. |
 

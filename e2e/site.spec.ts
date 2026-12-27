@@ -129,9 +129,25 @@ test("the guide has every section, and its links lead somewhere", async ({ page 
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
-test("links from the README to the guide exist", async ({ page }) => {
+for (const name of ["Joyride", "Shepherd"]) {
+  test(`the page about moving from ${name} is there`, async ({ page }) => {
+    await page.goto("http://localhost:5401/docs/");
+    const link = page.getByRole("link", { name }).first();
+    const path = new URL((await link.getAttribute("href"))!).pathname.replace("/followspot/", "/");
+    await page.goto(`http://localhost:5401${path}`);
+    await expect(page).toHaveTitle(new RegExp(`^Moving from .*${name}`));
+    await expect(page.locator("nav a")).toHaveCount(await page.locator("h2").count());
+    await page.setViewportSize({ width: 360, height: 740 });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+    await page.getByRole("link", { name: "Guide", exact: true }).click();
+    await expect(page).toHaveTitle("followspot guide");
+  });
+}
+
+test("links from the README and the other guides to the guide exist", async ({ page }) => {
   await page.goto("http://localhost:5401/docs/");
-  const ids = [...readFileSync("README.md", "utf8").matchAll(/followspot\/docs\/#([\w-]+)/g)].map((m) => m[1]!);
+  const text = ["README.md", "docs/from-joyride.md", "docs/from-shepherd.md"].map((f) => readFileSync(f, "utf8")).join();
+  const ids = [...text.matchAll(/followspot\/docs\/#([\w-]+)/g)].map((m) => m[1]!);
   expect(ids.length).toBeGreaterThan(5);
   for (const id of ids) await expect(page.locator(`h2#${id}`)).toHaveCount(1);
 });

@@ -2,7 +2,7 @@ import { mount, unmount, type Component } from "svelte";
 import { live } from "./live.ts";
 import { createTour as createCore, type Anchor, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
-export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourSetup, TourState, Trigger } from "./tour.ts";
+export type { Align, Choice, EndReason, Labels, Motion, Padding, Progress, Side, Store, Target, TourSetup, TourState, Trigger } from "./tour.ts";
 
 export interface TourStep extends Anchor {
   title: string | Component;

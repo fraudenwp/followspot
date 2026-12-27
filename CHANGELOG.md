@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.13.0
+
+- `dim: false` leaves the page bright and usable during a step, a tour or all of them.
+- `beside` puts the card next to another element than the one that is lit.
+- `padding` can differ per side.
+- Selectors reach into shadow roots with `>>>`, and the tour moves in with dialogs of web components.
+- `onMissing` is also called when a target goes away during its step, with `lost: true`.
+- Guides for moving from [React Joyride](https://fraudenwp.github.io/followspot/docs/from-joyride/) and [Shepherd.js](https://fraudenwp.github.io/followspot/docs/from-shepherd/).
+
 ## 0.12.0
 
 - A menu or dialog that opens during a step is lit too. Before, the dark covered it and nothing in it could be clicked.

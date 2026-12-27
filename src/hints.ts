@@ -1,4 +1,4 @@
-import { find, isReady, unzoom, type Anchor } from "./tour.ts";
+import { find, isReady, outer, unzoom, type Anchor } from "./tour.ts";
 
 interface HintsOptions<S extends Anchor> {
   all: () => Record<string, S>;
@@ -20,7 +20,7 @@ export function createHints<S extends Anchor>(options: HintsOptions<S>) {
   /** Scrolled out of its box, under a sticky header or behind a dialog. */
   function isCovered(el: Element, x: number, y: number) {
     const top = document.elementsFromPoint(x, y).find((n) => !n.closest(".fs-hint"));
-    return !top || !(top.contains(el) || el.contains(top));
+    return !top || !(top.contains(outer(el)) || el.contains(top));
   }
 
   function drop(name: string) {

@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { live } from "./live.ts";
 import { createTour, listOf, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
-export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourSetup, Trigger } from "./tour.ts";
+export type { Align, Choice, EndReason, Labels, Motion, Padding, Progress, Side, Store, Target, TourSetup, Trigger } from "./tour.ts";
 
 export interface TourStep extends Anchor {
   title: ReactNode;
@@ -52,7 +52,7 @@ export interface CardProps extends TourControls {
 
 type Passed =
   | "steps" | "tours" | "hints" | "remember" | "resume" | "navigate" | "basePath" | "wait" | "onEnd" | "onStepChange" | "onMissing" | "speed"
-  | "closable" | "outside" | "progress" | "keyboard" | "padding" | "radius" | "width" | "scroll" | "scrollOffset" | "motion"
+  | "closable" | "dim" | "outside" | "progress" | "keyboard" | "padding" | "radius" | "width" | "scroll" | "scrollOffset" | "motion"
   | "effect" | "celebrate" | "autoPlay";
 
 export interface TourProviderProps extends Pick<TourOptions<TourStep>, Passed> {
@@ -170,6 +170,7 @@ export function TourProvider(props: TourProviderProps) {
       get navigate() { return latest.current.navigate; },
       get custom() { return !!latest.current.card; },
       get closable() { return latest.current.closable; },
+      get dim() { return latest.current.dim; },
       get outside() { return latest.current.outside; },
       get progress() { return latest.current.progress; },
       get keyboard() { return latest.current.keyboard; },

@@ -55,6 +55,9 @@
 .fs-burst { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; pointer-events: none; }
 .fs-burst i { position: absolute; width: 9px; height: 9px; margin: -4px; border-radius: 2px; }
 .fs-locked .fs-ring { pointer-events: auto; }
+.fs-open .fs-dim path { pointer-events: none; }
+.fs-open .fs-ring { box-shadow: 0 0 0 2px var(--fs-accent), 0 0 0 7px color-mix(in srgb, var(--fs-accent) 18%, transparent); }
+.fs-open.fs-pulse .fs-ring::before, .fs-open.fs-pulse .fs-ring::after { border-color: var(--fs-accent); }
 .fs-card {
   touch-action: pan-y;
   position: absolute; top: 0; left: 0; overflow: hidden; contain: layout; pointer-events: auto;
