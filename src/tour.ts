@@ -953,6 +953,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
   }
 
   function destroy() {
+    // Frameworks may clean up on the server too, where nothing was ever shown.
+    if (typeof document === "undefined") return;
     const { active } = state();
     turn++;
     hints?.remove();

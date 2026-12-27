@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.10.0
+
+- Svelte: `followspot/svelte` has a tour that is also a store. Text or components for the title, the content and the whole card.
+- `destroy` can be called on a server.
+- The documentation has moved to its own page, https://fraudenwp.github.io/followspot/docs/.
+
 ## 0.9.0
 
 - `highlight(step)` lights a single thing with a card of its own, outside of any tour.

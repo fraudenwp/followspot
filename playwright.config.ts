@@ -14,6 +14,7 @@ export default defineConfig({
     // The examples run against the built package. Run `pnpm build:examples` first.
     { command: "pnpm --filter example-next start", url: "http://localhost:5301", reuseExistingServer: true },
     { command: "pnpm --filter site start", url: "http://localhost:5401", reuseExistingServer: true },
+    { command: "pnpm --filter example-svelte start", url: "http://localhost:5304", reuseExistingServer: true },
     { command: "pnpm --filter example-vue start", url: "http://localhost:5303", reuseExistingServer: true },
     { command: "pnpm --filter example-vite start", url: "http://localhost:5302", reuseExistingServer: true },
   ],

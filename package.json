@@ -1,7 +1,7 @@
 {
   "name": "followspot",
-  "version": "0.9.0",
-  "description": "Product tours that move well. A light that travels between elements, for React, Next.js and Vue.",
+  "version": "0.10.0",
+  "description": "Product tours that move well. A light that travels between elements, for React, Vue, Svelte and plain JavaScript.",
   "keywords": [
     "product tour",
     "onboarding",
@@ -10,6 +10,7 @@
     "react",
     "nextjs",
     "vue",
+    "svelte",
     "animation"
   ],
   "license": "MIT",
@@ -40,6 +41,10 @@
       "types": "./dist/vue.d.ts",
       "default": "./dist/vue.js"
     },
+    "./svelte": {
+      "types": "./dist/svelte.d.ts",
+      "default": "./dist/svelte.js"
+    },
     "./devtools": {
       "types": "./dist/devtools.d.ts",
       "default": "./dist/devtools.js"
@@ -58,6 +63,7 @@
   "peerDependencies": {
     "react": ">=18",
     "react-dom": ">=18",
+    "svelte": ">=5",
     "vue": ">=3.3"
   },
   "peerDependenciesMeta": {
@@ -65,6 +71,9 @@
       "optional": true
     },
     "react-dom": {
+      "optional": true
+    },
+    "svelte": {
       "optional": true
     },
     "vue": {
@@ -82,6 +91,7 @@
     "modern-tour": "^0.3.2",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
+    "svelte": "^5.63.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6",
     "vue": "^3.5.48"
