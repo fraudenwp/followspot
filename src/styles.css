@@ -64,7 +64,9 @@
 .fs-pane { position: absolute; top: 0; left: 0; padding: 20px 22px 4px; }
 .fs-pane h2 { margin: 0 0 6px; font-size: 17px; line-height: 1.3; font-weight: 640; letter-spacing: -0.012em; text-wrap: balance; }
 .fs-body { margin: 0; color: var(--fs-muted); text-wrap: pretty; }
+.fs-note { margin: 10px 0 0; font-size: 14px; font-weight: 560; color: var(--fs-text); text-wrap: pretty; }
 .fs-custom { padding: 0; }
+.fs-custom .fs-note { margin: 0; padding: 0 20px 16px; }
 .fs-custom .fs-body { color: inherit; }
 .fs-card:focus { outline: none; }
 .fs-choices { display: grid; gap: 8px; padding: 14px 0 6px; }

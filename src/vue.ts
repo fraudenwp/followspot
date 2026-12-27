@@ -5,7 +5,7 @@ import {
 import { live } from "./live.ts";
 import { createTour, listOf, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
-export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourSetup } from "./tour.ts";
+export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourSetup, Trigger } from "./tour.ts";
 
 export interface TourStep extends Anchor {
   title: string | (() => VNodeChild);
@@ -20,6 +20,8 @@ interface Actions {
   prev: () => void;
   /** Takes an index or the id of a step. */
   goTo: (to: number | string) => void;
+  /** Shakes the card, with a line of text in it if you pass one. For telling the user that something is still to be done. */
+  nudge: (message?: string) => void;
   /** Closes the tour and reports "skip" as the reason. */
   skip: () => void;
   end: () => void;
@@ -65,7 +67,7 @@ function useShared(who: string): Shared {
 function controls({ engine, state, stepsOf }: Shared, name?: string): TourControls {
   const tour = computed(() => name ?? state.value.tour);
   const mine = computed(() => tour.value === state.value.tour);
-  const { next, prev, goTo, skip, end, highlight } = engine;
+  const { next, prev, goTo, nudge, skip, end, highlight } = engine;
   return {
     tour,
     active: computed(() => mine.value && state.value.active),
@@ -76,7 +78,7 @@ function controls({ engine, state, stepsOf }: Shared, name?: string): TourContro
     seen: computed(() => state.value.seen[tour.value]),
     start: (from, at) => engine.start(from && "currentTarget" in from ? (from.currentTarget as Element | null) : from, at, name),
     forget: () => engine.forget(tour.value),
-    next, prev, goTo, skip, end, highlight,
+    next, prev, goTo, nudge, skip, end, highlight,
   };
 }
 
@@ -232,8 +234,8 @@ export const TourProvider = defineComponent({
         const step = shared.stepsOf(tour)[index];
         if (!step) return [];
         if (slots.card) {
-          const { next, prev, goTo, skip, end, start, forget, highlight } = all;
-          const card = { ...place, step, index, tour, active: all.active.value, total: all.total.value, seen: all.seen.value, next, prev, goTo, skip, end, start, forget, highlight };
+          const { next, prev, goTo, nudge, skip, end, start, forget, highlight } = all;
+          const card = { ...place, step, index, tour, active: all.active.value, total: all.total.value, seen: all.seen.value, next, prev, goTo, nudge, skip, end, start, forget, highlight };
           return [h(Teleport, { key: `${key}`, to: slot.body }, slots.card(card satisfies CardProps))];
         }
         return [

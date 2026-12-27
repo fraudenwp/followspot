@@ -20,6 +20,12 @@ export interface Choice {
   onChoose?: () => void;
 }
 
+/** A DOM event that moves the tour on. With `when` it only counts if that returns true. */
+export interface Trigger {
+  event: string;
+  when?: (event: Event) => boolean;
+}
+
 /** Where a step points and how it behaves. What the card says is up to the renderer. */
 export interface Anchor {
   /** Name to reach this step by, from `next`, `choices` or `goTo`. */
@@ -32,7 +38,10 @@ export interface Anchor {
   choices?: Choice[];
   /** Leave out for a centred card with no light. */
   target?: Target;
-  /** More elements to light in the same step. The light splits to reach them and closes up again after. */
+  /**
+   * More elements to light in the same step. The light splits to reach them and closes up again after.
+   * They may turn up later. Menus and dialogs that open during the step are lit without being listed, if they have a role.
+   */
   also?: Target[];
   side?: Side;
   align?: Align;
@@ -47,7 +56,11 @@ export interface Anchor {
   /** Set to false to block clicks on the lit element. */
   interactive?: boolean;
   /** DOM event on the target that moves the tour on, such as "click". Replaces the Next button. */
-  advanceOn?: string;
+  advanceOn?: string | Trigger;
+  /** Asked before the tour goes on. Unless it returns true the step stays and the card shakes, and a string is shown in the card. */
+  require?: () => boolean | string;
+  /** Puts the cursor in the target, or in the first field inside it. */
+  focus?: boolean;
   /** Shows a pointer that goes to the target and clicks it, again and again. For show only, nothing is pressed. */
   cursor?: boolean;
   /** Runs before the target is looked up, for example to open a menu. A promise is waited for. */
@@ -100,7 +113,16 @@ const MOTIONS = {
 } satisfies Record<string, Motion>;
 
 /** An extra light. Without an element of its own it stays inside the main one. */
-interface Beam { target: Target | null; el: Element | null; light: Light; box: Box }
+interface Beam {
+  target: Target | null;
+  el: Element | null;
+  light: Light;
+  box: Box;
+  /** Like `box`, with the parts that a scroller cuts off. */
+  rect: Box;
+  /** Follows a menu that the user opened. */
+  popup?: boolean;
+}
 
 /** One stay at a step, from the request to go there until it is left. */
 interface Visit {
@@ -128,6 +150,9 @@ const DEFAULT = "default";
 /** Name that `highlight` runs under. */
 const SOLO = "highlight";
 const FOCUSABLE = "a[href], button, input, select, textarea, summary, [contenteditable], [tabindex]";
+const FIELD = "input, textarea, select, [contenteditable]";
+const POPUP = "[role=menu], [role=listbox], [role=dialog], [role=tree], [role=grid]";
+const OVERLAY = "[role=menu], [role=listbox], [role=dialog], [role=alertdialog]";
 const CARD: SpringConfig = { response: 0.62, bounce: 0.14 };
 const SIZE: SpringConfig = { response: 0.5, bounce: 0.18 };
 const FADE: SpringConfig = { response: 0.5, bounce: 0 };
@@ -231,7 +256,7 @@ export interface Tour<S extends Anchor = Step> {
   start(from?: Element | null, at?: number | string, tour?: string): void;
   /** Lights a single thing with a card of its own, without it being part of a tour. Closes a tour that is open. */
   highlight(step: S, from?: Element | null): void;
-  /** Starts a tour unless it was seen before. Waits until the user is on the page of its first step. */
+  /** Starts a tour unless it was seen before. Waits until it has steps and the user is on the page of the first one. */
   autoStart(tour?: string): void;
   /** Goes on with the step that was open when the page was left. Needs `remember`. */
   resume(): void;
@@ -248,6 +273,8 @@ export interface Tour<S extends Anchor = Step> {
   prev(): void;
   /** Takes an index or the id of a step. */
   goTo(to: number | string): void;
+  /** Shakes the card, with a line of text in it if you pass one. For telling the user that something is still to be done. */
+  nudge(message?: string): void;
   /** Closes the tour and reports "skip" as the reason. */
   skip(): void;
   end(): void;
@@ -257,6 +284,8 @@ export interface Tour<S extends Anchor = Step> {
 }
 
 export const isReady = (node: Element) => node.isConnected && node.getClientRects().length > 0;
+/** Menus are often kept in the page and only made see-through. */
+const isOpen = (node: Element) => isReady(node) && node.checkVisibility?.({ opacityProperty: true, visibilityProperty: true }) !== false;
 /** For a selector, the first visible match, so a hidden mobile or desktop twin does not win. */
 export function find(target: Target): Element | null {
   if (typeof target === "string") {
@@ -268,6 +297,13 @@ export function find(target: Target): Element | null {
   }
   const node = typeof target === "function" ? target() : "nodeType" in target ? target : target.current;
   return node && isReady(node) ? node : null;
+}
+
+/** CSS zoom on the page would scale our pixels as well, so this takes it back for one of our own elements. */
+export function unzoom(node: HTMLElement) {
+  node.style.zoom = "";
+  const back = node.offsetWidth / node.getBoundingClientRect().width;
+  if (Math.abs(back - 1) > 0.01 && back < Infinity) node.style.zoom = `${back}`;
 }
 
 const offset = (s: Element, a: Axis) => (a === "x" ? s.scrollLeft : s.scrollTop);
@@ -345,12 +381,19 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
   let el: Element | null = null;
   let shape: { pad: number; radius?: number } = { pad: PAD };
   let chain: Record<Axis, Element[]> = { x: [], y: [] };
+  /** The scrollers around everything that was lit. */
+  const chains = new WeakMap<Element, typeof chain>();
+  /** Menus that were open before the step began, so they are not part of it. */
+  let ignored: Element[] = [];
+  let frames = 0;
+  /** The step waits for its own event, so nothing else may move on. */
+  let gated = false;
   let origin: Element | null = null;
   let closing = false;
   let raf = 0;
   let last = 0;
   let move: SpringConfig = { response: 0.55, bounce: 0 };
-  let seen: { box: Box; scroll: Record<Axis, number> } | null = null;
+  let seen: { box: Box; rect: Box; scroll: Record<Axis, number> } | null = null;
   let spot: { x: number; y: number; side: Side | null } | null = null;
   let absorbCard = false;
   let cardHeight = 0;
@@ -442,7 +485,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
 
   const shapeOf = (step?: Anchor) => ({ pad: step?.padding ?? setting("padding") ?? PAD, radius: step?.radius ?? setting("radius") });
 
-  function boxOf(node: Element | null): Box {
+  /** What a light on the whole element covers. */
+  function rectOf(node: Element | null): Box {
     if (!node) return { x: innerWidth / 2, y: innerHeight / 2, w: 0, h: 0, r: 0 };
     const b = node.getBoundingClientRect();
     const w = b.width + shape.pad * 2;
@@ -450,6 +494,36 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     const css = getComputedStyle(node).borderTopLeftRadius;
     const own = css.endsWith("%") ? (parseFloat(css) / 100) * Math.min(b.width, b.height) : parseFloat(css) || 0;
     return { x: b.left + b.width / 2, y: b.top + b.height / 2, w, h, r: Math.min(shape.radius ?? own + shape.pad, w / 2, h / 2) };
+  }
+
+  /**
+   * The part of it that no scroller cuts off. While the tour scrolls, that is the part which is going to be
+   * visible in the end, so that the light does not shrink and grow on its way.
+   */
+  function boxOf(node: Element | null): Box {
+    const box = rectOf(node);
+    const around = node && chains.get(node);
+    if (!around) return box;
+    for (const [a, size] of [["x", "w"], ["y", "h"]] as const) {
+      let [lo, hi] = [box[a] - box[size] / 2 + shape.pad, box[a] + box[size] / 2 - shape.pad];
+      let [moved, cut] = [0, false];
+      for (const s of around[a]) {
+        const rest = offset(s, a) - (scrolls[a].get(s)?.to ?? offset(s, a));
+        lo += rest;
+        hi += rest;
+        moved += rest;
+        const [start, end] = portOf(s, a);
+        if (s === document.scrollingElement || (lo >= start && hi <= end)) continue;
+        cut = true;
+        lo = clamp(lo, start, end);
+        hi = clamp(hi, start, end);
+      }
+      if (!cut) continue;
+      box[a] = (lo + hi) / 2 - moved;
+      box[size] = hi - lo + 2 * Math.min(shape.pad, hi - lo);
+    }
+    box.r = Math.min(box.r, box.w / 2, box.h / 2);
+    return box;
   }
 
   /** Box of the current target. A target that left the page keeps its last known box. */
@@ -480,11 +554,15 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     if (!node) return [];
     const out: Element[] = [];
     const root = document.scrollingElement!;
+    // An absolute element takes no part in the scrolling of a box that it is not positioned in.
+    let loose = false;
     for (let n: Element | null = node; n && n !== root && n !== document.body; n = n.parentElement) {
       const css = getComputedStyle(n);
+      if (css.position !== "static" || css.transform !== "none") loose = false;
       const more = a === "x" ? n.scrollWidth > n.clientWidth : n.scrollHeight > n.clientHeight;
-      if (n !== node && more && /auto|scroll/.test(a === "x" ? css.overflowX : css.overflowY)) out.push(n);
+      if (n !== node && !loose && more && /auto|scroll/.test(a === "x" ? css.overflowX : css.overflowY)) out.push(n);
       if (css.position === "fixed" || isHeld(node, n, css, a)) return out;
+      if (css.position === "absolute") loose = true;
     }
     // Pages often hide sideways overflow on purpose. Scrolling there would reveal it.
     const cut = a === "x" && [root, document.body].some((n) => /hidden|clip/.test(getComputedStyle(n).overflowX));
@@ -524,8 +602,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
 
   function planScroll(step?: Anchor): number {
     const space = step?.scrollOffset ?? setting("scrollOffset");
-    const one = boxOf(el);
-    const all = union([one, ...beams.flatMap((b) => (b.el ? [boxOf(b.el)] : []))]);
+    const one = rectOf(el);
+    const all = union([one, ...beams.flatMap((b) => (b.el ? [rectOf(b.el)] : []))]);
     // Bring everything that is lit into view, if there is room for it.
     const box = all.w <= innerWidth && all.h + (space ?? 96) * 2 <= innerHeight ? all : one;
     const root = document.scrollingElement;
@@ -561,6 +639,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
   }
 
   function stopScrolling() {
+    const lights = [{ light, box: currentBox }, ...beams.map((b) => ({ light: b.light, box: () => boxOf(b.el ?? el) }))];
+    const were = scrolls.x.size + scrolls.y.size && lights.map((l) => l.box());
     for (const a of AXES) {
       if (!scrolls[a].size) continue;
       light[a].velocity += scrollSpeed(a);
@@ -568,23 +648,24 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
       absorbCard = true;
     }
     restoreSnap();
+    // Other parts can be visible here than where the scrolling would have ended.
+    if (were) lights.forEach((l, n) => {
+      const now = l.box();
+      for (const k of KEYS) l.light[k].value += were[n]![k] - now[k];
+    });
   }
 
   /** Re-anchors the light to another element without moving it or losing its speed. */
   function anchor(next: Element | null, step?: Anchor) {
     const now = currentBox();
     const also = (next && step?.also) || [];
-    // New lights split off from the main one.
-    while (beams.length < also.length) {
-      const twin = newLight();
-      for (const k of KEYS) Object.assign(twin[k], light[k]);
-      beams.push({ target: null, el: null, light: twin, box: now });
-    }
+    while (beams.length < also.length) split(now);
     const oldSpeed = { x: scrollSpeed("x"), y: scrollSpeed("y") };
     el = next;
     shape = shapeOf(step);
-    chain = { x: scrollChain(next, "x"), y: scrollChain(next, "y") };
+    chain = chainOf(next);
     beams.forEach((b, n) => {
+      b.popup = false;
       b.target = also[n] ?? null;
       b.el = b.target ? find(b.target) : null;
     });
@@ -599,7 +680,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     move = tune({ response: 0.5 + Math.min(0.35, travel / 5000), bounce: 0.14 });
     // The page scrolls on the same spring, and a page that overshoots feels broken.
     if (far) move.bounce = 0;
-    seen = { box, scroll: scrollSum() };
+    seen = { box, rect: rectOf(el), scroll: scrollSum() };
     absorbCard = true;
     if (calm()) {
       for (const l of [light, ...beams.map((b) => b.light)]) for (const k of KEYS) Object.assign(l[k], { value: 0, velocity: 0 });
@@ -607,12 +688,62 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     }
   }
 
+  function chainOf(node: Element | null) {
+    const around = { x: scrollChain(node, "x"), y: scrollChain(node, "y") };
+    if (node) chains.set(node, around);
+    return around;
+  }
+
+  /** A new light that splits off from the main one. */
+  function split(box: Box): Beam {
+    const twin = newLight();
+    for (const k of KEYS) Object.assign(twin[k], light[k]);
+    const beam: Beam = { target: null, el: null, light: twin, box, rect: box };
+    beams.push(beam);
+    return beam;
+  }
+
   /** Points a beam at another element without moving it. */
   function aim(b: Beam, next: Element | null) {
     b.el = next;
+    if (next) chainOf(next);
     const box = boxOf(next ?? el);
     for (const k of KEYS) b.light[k].value += b.box[k] - box[k];
     b.box = box;
+    b.rect = rectOf(next ?? el);
+  }
+
+  /** Menus, lists and dialogs that are open on top of the page, or that belong to what is lit. Found the way screen readers do. */
+  function popups(): Element[] {
+    if (!el || (visit && steps()[visit.i]?.interactive === false)) return [];
+    const lit = [el, ...beams.flatMap((b) => (b.el && !b.popup ? [b.el] : []))];
+    const own = lit.length;
+    // Grows on the way, since a menu can open another one.
+    for (const node of lit) {
+      for (const n of [node, ...node.querySelectorAll('[aria-expanded="true"]')]) {
+        const id = n.getAttribute("aria-expanded") === "true" && n.getAttribute("aria-controls")?.split(" ")[0];
+        const box = id && (n.getRootNode() as Document).getElementById(id);
+        // Some libraries point at a wrapper as large as the screen.
+        const menu = box && (box.matches(POPUP) ? box : (box.querySelector(POPUP) ?? box));
+        if (menu && isOpen(menu) && !lit.some((l) => l.contains(menu))) lit.push(menu);
+      }
+    }
+    // Many libraries add theirs to the end of the page without saying what it belongs to.
+    for (const n of document.querySelectorAll(OVERLAY)) {
+      const apart = [...document.body.children].find((c) => c.contains(n));
+      if (isOpen(n) && apart && !apart.contains(el) && !n.closest(".fs-root") && !lit.some((l) => l.contains(n))) lit.push(n);
+    }
+    return lit.slice(own);
+  }
+
+  /** Lights the menus that opened since the step began, so that they can be seen and used. */
+  function followPopups() {
+    const open = popups();
+    ignored = ignored.filter((n) => open.includes(n));
+    for (const b of beams) if (b.popup && !open.includes(b.target as Element)) b.target = null;
+    for (const n of open) {
+      if (!ignored.includes(n) && !beams.some((b) => b.target === n)) Object.assign(split(currentBox()), { target: n, popup: true });
+    }
   }
 
   /**
@@ -699,11 +830,13 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     }
     restoreSnap();
 
+    if (!closing && !pending && frames++ % 6 === 0) followPopups();
     const box = currentBox();
+    const rect = el && !isReady(el) && seen ? seen.rect : rectOf(el);
     const scroll = scrollSum();
     const scrolled = seen ? { x: scroll.x - seen.scroll.x, y: scroll.y - seen.scroll.y } : { x: 0, y: 0 };
-    if (seen) absorb(light, seen.box, box, scrolled);
-    seen = { box, scroll };
+    if (seen) absorb(light, seen.rect, rect, scrolled);
+    seen = { box, rect, scroll };
 
     dim.step(closing ? 0 : 1, dt, FADE);
     shown.step(closing || showing < 0 ? 0 : 1, dt, closing ? FADE : tune(SIZE));
@@ -714,10 +847,11 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     const holes = beams.map((b) => {
       const node = b.target ? (b.el && isReady(b.el) ? b.el : find(b.target)) : null;
       if (node !== b.el) aim(b, node);
-      const now = b.el ? boxOf(b.el) : box;
-      absorb(b.light, b.box, now, scrolled);
-      b.box = now;
-      return shine(b.light, now, dt);
+      const whole = b.el ? rectOf(b.el) : rect;
+      absorb(b.light, b.rect, whole, scrolled);
+      b.rect = whole;
+      b.box = b.el ? boxOf(b.el) : box;
+      return shine(b.light, b.box, dt);
     });
 
     const at = closing
@@ -738,7 +872,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     card.w.step(cardWidth(), dt, tune(SIZE));
     card.h.step(cardHeight, dt, tune(SIZE));
 
-    if (playing && !pending && !closing && showing >= 0 && pull === null && !final && ui.idle()) {
+    if (playing && !pending && !closing && showing >= 0 && pull === null && !final && !gated && !steps()[index]?.require && ui.idle()) {
       played += dt * 1000;
       if (played >= setting("autoPlay")!) goTo(after(index));
       if (!ui) return;
@@ -793,6 +927,21 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     if (pending === next) ui?.busy(true);
   }
 
+  /** Whether the step in the card lets the user go on. If not, the card says so. */
+  function met(): boolean {
+    const ok = showing === index && !fresh ? steps()[index]?.require?.() : true;
+    if (ok !== false && typeof ok !== "string") return true;
+    ui?.nudge(ok || undefined);
+    return false;
+  }
+
+  /** The user wants to go on. */
+  function forward() {
+    if (!ui || closing || !met()) return;
+    if (gated) ui.nudge();
+    else goTo(after(index));
+  }
+
   /** Takes the pending step as far as it can go right now: route, then `before`, then target. */
   function advance() {
     const p = pending;
@@ -844,6 +993,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     // does not focus a clicked button at all, which leaves it on the body.
     const active = document.activeElement;
     const stranded = showing >= 0 && el !== node && (!active || active === document.body || !!el?.contains(active));
+    const again = p === visit;
     if (i > index && showing >= 0 && !fresh) cameFrom.set(i, index);
     pending = null;
     visit = p;
@@ -858,16 +1008,20 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     }
     spot = spot && { ...spot, side: null };
     anchor(node, step);
+    if (!again) ignored = popups();
     const changed = fresh || showing !== i;
     if (changed) cardHeight = ui!.show(i, dir);
     ui!.raise(node);
-    ui!.arm(step.interactive === false, !!(node && step.advanceOn) || !!step.choices, !!(node && step.cursor));
+    gated = !!(node && step.advanceOn) || !!step.choices;
+    ui!.arm(step.interactive === false, !!(node && step.cursor));
     hook(p, node, step.advanceOn);
     if (showing < 0) {
       Object.assign(card.w, { value: cardWidth(), velocity: 0 });
       Object.assign(card.h, { value: cardHeight, velocity: 0 });
     }
-    if (showing < 0 || stranded) ui!.focus();
+    const field = step.focus && node && (node.matches(FOCUSABLE) ? node : node.querySelector(FOCUSABLE));
+    if (field) (field as HTMLElement).focus({ preventScroll: true });
+    else if ((showing < 0 || stranded) && !isTyping()) ui!.focus();
     if (!changed) return;
     showing = i;
     fresh = false;
@@ -876,17 +1030,23 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     options.onStepChange?.({ tour: name, index: i, previous });
   }
 
-  function hook(p: Visit, node: Element | null, type?: string) {
+  /** The user is writing in the lit element, so the focus stays there. */
+  function isTyping(): boolean {
+    const active = document.activeElement;
+    return !!active?.matches(FIELD) && !!el?.contains(active) && steps()[index]?.interactive !== false;
+  }
+
+  function hook(p: Visit, node: Element | null, trigger?: string | Trigger) {
     unhook();
     unhook = () => {};
-    if (!node || !type) return;
+    if (!node || !trigger) return;
+    const { event: type, when } = typeof trigger === "string" ? { event: trigger } as Trigger : trigger;
     const on = (e: Event) => {
       const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
-      const to = after(p.i);
-      const route = steps()[to]?.route;
+      const route = link && steps()[after(p.i)]?.route;
       const from = link && route && path(link.href) === home(route) ? path("") : undefined;
       // Give the app's own handlers a chance to run first.
-      setTimeout(() => visit === p && index === p.i && goTo(to, 1, from));
+      setTimeout(() => visit === p && index === p.i && (!when || when(e)) && met() && goTo(after(p.i), 1, from));
     };
     // Capture also catches events that do not bubble, such as focus on an inner input.
     node.addEventListener(type, on, true);
@@ -913,7 +1073,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
       const revived = closing;
       closing = false;
       goTo(to);
-      if (showing >= 0) ui.focus();
+      if (showing >= 0 && !isTyping()) ui.focus();
       if (revived) emit();
       return;
     }
@@ -943,19 +1103,29 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     goTo(to);
   }
 
-  async function auto(tour?: string) {
+  /** Without `pick` it only goes on with a tour that was left half way. */
+  async function auto(pick?: () => string) {
     const mine = ++turn;
     const ok = await ready();
     // If the store is down, stay quiet instead of showing everyone the tour again.
     if (options.remember && !ok) return;
-    const open = options.remember ? progress.at : undefined;
-    // Left half way, and only the user may go on with it.
-    if (open && options.resume === false && open.tour === tour) return;
-    const goal: Progress["at"] =
-      (options.resume !== false && open) || (tour !== undefined && !progress.seen[tour] ? { tour, index: 0 } : undefined);
-    if (!goal) return;
+    let patient = performance.now() + (options.wait ?? 3000);
     while (mine === turn && !ui) {
-      if (isHere(stepsOf(goal.tour)[goal.index]?.route, goal === progress.at ? goal : undefined)) return start(null, goal.index, goal.tour);
+      const tour = pick?.();
+      const open = options.remember ? progress.at : undefined;
+      // Left half way, and only the user may go on with it.
+      if (open && options.resume === false && open.tour === tour) return;
+      const goal: Progress["at"] =
+        (options.resume !== false && open) || (tour !== undefined && !progress.seen[tour] ? { tour, index: 0 } : undefined);
+      if (!goal) return;
+      const list = stepsOf(goal.tour);
+      if (list.length) {
+        if (isHere(list[goal.index]?.route, goal === progress.at ? goal : undefined)) return start(null, goal.index, goal.tour);
+      } else if (performance.now() > patient) {
+        // Steps can come from a server, so keep waiting for them.
+        patient = Infinity;
+        console.warn(`[followspot] The tour "${goal.tour}" has no steps yet.`);
+      }
       await new Promise((r) => setTimeout(r, 300));
     }
   }
@@ -1047,6 +1217,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
       <div class="fs-cursor" aria-hidden="true" hidden><i></i><b><svg viewBox="0 0 24 24"><path d="M2 2l7.2 18.4 2.7-7.6 7.7-2.6z"/></svg></b></div>`;
     document.body.append(root);
     root.showPopover();
+    unzoom(root);
     const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     const dimEl = root.querySelector<SVGPathElement>(".fs-dim path")!;
     const id = `fs-cut-${ids++}`;
@@ -1074,9 +1245,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     dress();
     let from = { x: 0, y: 0 };
     let demo: Animation[] = [];
-    /** The step waits for its own event, so nothing else may move on. */
-    let gated = false;
-    if (next) next.onclick = () => goTo(after(index));
+    if (next) next.onclick = forward;
     if (close) close.onclick = () => end("close");
     if (back) {
       back.onclick = (e) => {
@@ -1087,7 +1256,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     }
     dimEl.onclick = () => {
       if (setting("outside") === "close" && closable()) end("outside");
-      if (setting("outside") === "next" && !gated) goTo(after(index));
+      else if (setting("outside") === "next" || gated) forward();
     };
     const leaving = new Set<() => void>();
     let clear = () => {};
@@ -1104,18 +1273,19 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
       if (closing || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
       playing = false;
       if (e.key === "Tab") return keepFocus(e);
-      if (setting("keyboard") === false || (e.target as Element).closest?.("input, textarea, select, [contenteditable]")) return;
+      if (setting("keyboard") === false || (e.target as Element).closest?.(FIELD)) return;
+      if (beams.some((b) => b.popup && b.el?.contains(e.target as Element))) return;
       if (e.key === "Escape" && closable()) end("escape");
       const way = { ArrowRight: 1, ArrowLeft: -1 }[e.key];
       if (!way) return;
-      if (way === flip()) return gated ? undefined : goTo(after(index));
+      if (way === flip()) return forward();
       goTo(before(index), -1);
     }, { signal: abort.signal });
 
     cardEl.addEventListener("pointerdown", (down) => {
       playing = false;
       if (down.pointerType !== "touch" || !down.isPrimary || down.defaultPrevented || closing) return;
-      if ((down.target as Element).closest("input, textarea, select, [contenteditable]")) return;
+      if ((down.target as Element).closest(FIELD)) return;
       const began = card.x.value;
       let at = { x: down.clientX, t: down.timeStamp };
       let pace = 0;
@@ -1142,7 +1312,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
         card.x.velocity = clamp(pace * 1000, -2500, 2500);
         // Far enough, or a quick flick the same way.
         if (e.type === "pointercancel" || !canGo(dx) || (Math.abs(dx) < 80 && (Math.abs(dx) < 16 || pace * Math.sign(dx) < 0.4))) return;
-        if (dx * flip() < 0) goTo(after(index));
+        if (dx * flip() < 0) forward();
         else goTo(before(index), -1);
       };
       cardEl.addEventListener("pointerup", release, during);
@@ -1199,7 +1369,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
       return `M0 0H${innerWidth}V${innerHeight}H0Z M${h.x - h.w / 2 + r} ${h.y - h.h / 2}h${h.w - 2 * r}${a(r, r)}v${h.h - 2 * r}${a(-r, r)}h${2 * r - h.w}${a(-r, -r)}v${2 * r - h.h}${a(r, -r)}z`;
     };
     const drawRing = (node: HTMLElement, h: Box, alpha: number) => {
-      node.style.cssText = `opacity:${h.w > 1 ? alpha : 0};width:${h.w}px;height:${h.h}px;border-radius:${h.r}px;transform:translate(${h.x - h.w / 2}px,${h.y - h.h / 2}px)`;
+      node.style.cssText = `opacity:${Math.min(h.w, h.h) > 1 ? alpha : 0};width:${h.w}px;height:${h.h}px;border-radius:${h.r}px;transform:translate(${h.x - h.w / 2}px,${h.y - h.h / 2}px)`;
     };
     const svg = (tag: string) => document.createElementNS("http://www.w3.org/2000/svg", tag);
 
@@ -1212,7 +1382,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
         const outer = rays.children[n] as HTMLElement;
         const cone = outer.firstElementChild as HTMLElement;
         // Still far above the screen, where a cone from the lamp makes no sense.
-        outer.hidden = h.w <= 1 || h.y - h.h / 2 <= lamp.y;
+        outer.hidden = Math.min(h.w, h.h) <= 1 || h.y - h.h / 2 <= lamp.y;
         if (outer.hidden) return;
         // The two outermost corners as seen from the lamp, pulled in a little because corners are round.
         const [w, t] = [h.w / 2 - h.r * 0.3, h.h / 2 - h.r * 0.3];
@@ -1265,19 +1435,18 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
 
     return {
       focus: () => (next && !next.hidden ? next : cardEl).focus({ preventScroll: true }),
-      /** `lock` blocks clicks on the lit element, `gate` leaves moving on to the step's own event. */
-      arm(lock: boolean, gate: boolean, show: boolean) {
+      /** `lock` blocks clicks on the lit element, `show` brings out the pointer. */
+      arm(lock: boolean, show: boolean) {
         demo.forEach((a) => a.cancel());
         demo = [];
         cursor.hidden = !show;
         // With reduced motion the pointer just rests on the target.
         if (show && !calm()) act();
         root.classList.toggle("fs-locked", lock);
-        gated = gate;
         if (!next) return;
         const had = document.activeElement === next;
-        next.hidden = gate;
-        if (gate && had) cardEl.focus({ preventScroll: true });
+        next.hidden = gated;
+        if (gated && had) cardEl.focus({ preventScroll: true });
       },
       /**
        * Modal dialogs make everything outside them inert, and open popovers close on a click outside.
@@ -1285,14 +1454,28 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
        */
       raise(node: Element | null) {
         const host = node?.closest("dialog:modal, [popover]:popover-open") ?? document.body;
-        if (root.parentElement === host && isReady(root)) return;
+        if (root.parentElement === host && isReady(root)) return unzoom(root);
         const active = root.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
         host.append(root);
         if (!root.matches(":popover-open")) root.showPopover();
+        unzoom(root);
         active?.focus({ preventScroll: true });
       },
-      /** No answer to wait for, and nobody has the mouse on the card. */
-      idle: () => !gated && !cardEl.matches(":hover"),
+      nudge(message?: string) {
+        const pane = panes.lastElementChild!;
+        let note = pane.querySelector(".fs-note");
+        if (!message) note?.remove();
+        else {
+          // Announced when its text changes, so it has to be in the page before.
+          if (!note) pane.append((note = Object.assign(document.createElement("p"), { className: "fs-note", role: "alert" })));
+          note.textContent = message;
+        }
+        const time = { duration: 460, easing: "ease-out" };
+        if (calm()) play(cardEl, [{ outline: "2px solid var(--fs-accent)" }, { outline: "2px solid transparent" }], time);
+        else play(cardEl, [0, -9, 8, -6, 4, -2, 0].map((x) => ({ translate: `${x}px` })), time);
+      },
+      /** Nobody has the mouse on the card. */
+      idle: () => !cardEl.matches(":hover"),
       busy: (on: boolean) => (next ?? cardEl).setAttribute("aria-busy", `${on}`),
       remove() {
         abort.abort();
@@ -1414,7 +1597,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     skip: () => end("skip"),
     end: () => end(),
     destroy,
-    autoStart: (tour = first()) => void auto(tour),
+    autoStart: (tour) => void auto(() => tour ?? first()),
     resume: () => void auto(),
     forget(tour) {
       const { [tour ?? ""]: _, ...rest } = progress.seen;
@@ -1442,7 +1625,12 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
       const { steps, tours, hints } = options;
       return { ...(steps && { [DEFAULT]: steps }), ...Object.fromEntries(Object.entries(tours ?? {}).map(([k, v]) => [k, listOf(v)!])), ...Object.fromEntries(Object.entries(hints ?? {}).map(([k, v]) => [k, [v]])), ...(solo && { [SOLO]: [solo] }) };
     },
-    next: () => goTo(after(index)),
+    next: () => {
+      if (met()) goTo(after(index));
+    },
+    nudge: (message) => {
+      if (showing >= 0 && !closing) ui?.nudge(message);
+    },
     prev: () => goTo(before(index), -1),
     get speed() { return speed; },
     set speed(v) { speed = v; },

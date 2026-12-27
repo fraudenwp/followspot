@@ -8,7 +8,7 @@ import { createPortal } from "react-dom";
 import { live } from "./live.ts";
 import { createTour, listOf, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
-export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourSetup } from "./tour.ts";
+export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourSetup, Trigger } from "./tour.ts";
 
 export interface TourStep extends Anchor {
   title: ReactNode;
@@ -35,6 +35,8 @@ export interface TourControls {
   prev: () => void;
   /** Takes an index or the id of a step. */
   goTo: (to: number | string) => void;
+  /** Shakes the card, with a line of text in it if you pass one. For telling the user that something is still to be done. */
+  nudge: (message?: string) => void;
   /** Closes the tour and reports "skip" as the reason. */
   skip: () => void;
   end: () => void;
@@ -86,8 +88,8 @@ function useControls({ engine, state, stepsOf }: Shared, name?: string): TourCon
   );
   const forget = useCallback(() => engine.forget(tour), [engine, tour]);
   return useMemo(() => {
-    const { next, prev, goTo, skip, end, highlight } = engine;
-    return { active, tour, index, total, isFirst, isLast, seen, start, next, prev, goTo, skip, end, forget, highlight };
+    const { next, prev, goTo, nudge, skip, end, highlight } = engine;
+    return { active, tour, index, total, isFirst, isLast, seen, start, next, prev, goTo, nudge, skip, end, forget, highlight };
   }, [engine, active, tour, index, total, isFirst, isLast, seen, start, forget]);
 }
 

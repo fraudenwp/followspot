@@ -168,6 +168,35 @@ const steps = [
 ];
 ```
 
+A click past the target shakes the card of a step like that, so the user sees that something is expected.
+
+For typing, one letter is rarely enough. Give `advanceOn` a condition, and put the cursor in the field with `focus`:
+
+```tsx
+{
+  target: "#company",
+  title: "Name your company",
+  content: "It is shown on every invoice.",
+  focus: true,
+  advanceOn: { event: "input", when: (e) => e.target.value.length > 2 },
+}
+```
+
+To keep the Next button but not let people past an empty form, use `require`. The step stays until it returns `true`, and a string is shown in the card:
+
+```tsx
+{
+  target: "#company",
+  title: "Name your company",
+  content: "It is shown on every invoice.",
+  require: () => form.company !== "" || "Fill in a name first",
+}
+```
+
+Add `closable: false` if closing the tour should not be a way out either. For anything else that has to happen first, call `next()` from your own code when it did, and `nudge("Almost there")` to shake the card with a message.
+
+A menu, list or dialog that opens during a step is lit as well, so it can be used. This goes by `role` and `aria-controls`, which most component libraries set. For one that has neither, list its selector in `also`. It does not have to be on the page yet.
+
 `before` may return a promise, and the light stays put until it resolves. `after` runs whenever the step is left: forwards, backwards or because the tour closed.
 
 A step whose target is gone is easy to overlook, so let the provider tell you:
@@ -344,7 +373,9 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | `next` | Id or index of the step to go to after this one, `false` to finish, or a function that returns one of these. |
 | `when` | Function. The step is left out while it returns `false`. |
 | `choices` | Buttons instead of Next, as `{ label, to, onChoose }`. Without `to` the tour moves on as usual. |
-| `advanceOn` | DOM event on the target that moves the tour on. Hides the Next button. |
+| `advanceOn` | DOM event on the target that moves the tour on, or `{ event, when }` to look at the event first. Hides the Next button. |
+| `require` | Function. The tour does not go on unless it returns `true`. A string is shown in the card. |
+| `focus` | `true` puts the cursor in the target, or in the first field inside it. |
 | `cursor` | `true` shows a pointer that goes to the target and clicks it, as a demonstration. Goes well with `advanceOn`. |
 | `interactive` | `false` blocks clicks on the lit element. |
 | `before`, `after` | See [Letting the user do it](#letting-the-user-do-it). |
@@ -361,7 +392,7 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | `steps` | The steps of a single tour. |
 | `tours` | Several tours by name, as steps or as `{ steps, ...settings }`. |
 | `hints` | Single steps by name, shown as dots. |
-| `autoStart` | `true` for the first tour, or a name. Waits until the user is on the page of the first step. |
+| `autoStart` | `true` for the first tour, or a name. Waits until the tour has steps and the user is on the page of the first one. |
 | `remember` | `true`, a storage key, or `{ load, save }`. |
 | `resume` | `false` lets a tour that was left half way wait for `start`. |
 | `navigate` | Called with a step's `route` when it is on another page. |
@@ -382,4 +413,4 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 
 ## useTour
 
-`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `forget`, `highlight`, `active`, `tour`, `index`, `total`, `isFirst`, `isLast` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
+`useTour()` returns `start`, `next`, `prev`, `goTo`, `nudge`, `skip`, `end`, `forget`, `highlight`, `active`, `tour`, `index`, `total`, `isFirst`, `isLast` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.

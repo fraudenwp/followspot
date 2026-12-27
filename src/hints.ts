@@ -1,4 +1,4 @@
-import { find, isReady, type Anchor } from "./tour.ts";
+import { find, isReady, unzoom, type Anchor } from "./tour.ts";
 
 interface HintsOptions<S extends Anchor> {
   all: () => Record<string, S>;
@@ -44,6 +44,7 @@ export function createHints<S extends Anchor>(options: HintsOptions<S>) {
         dot.setAttribute("aria-label", options.label(step));
         dot.onclick = () => options.open(dot, name);
         document.body.append(dot);
+        unzoom(dot);
         dots.set(name, { dot, el });
       }
     }

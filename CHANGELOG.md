@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0
+
+- A menu or dialog that opens during a step is lit too. Before, the dark covered it and nothing in it could be clicked.
+- `advanceOn` takes a condition: `{ event: "input", when: (e) => e.target.value.length > 2 }`.
+- `require` keeps a step open until something is done, and can say what in the card.
+- `focus: true` puts the cursor in the target. Someone who is already typing there is no longer interrupted when the tour starts.
+- `nudge(message)` shakes the card. A click past the target does the same on steps that wait for the user.
+- The light covers only the visible part of a target that is cut off by a scrolling box.
+- The light is in the right place on pages that use CSS `zoom`.
+- `autoStart` waits for steps that are loaded later.
+
 ## 0.11.0
 
 - The page no longer scrolls for a target in a sticky header or sidebar that is already in view.

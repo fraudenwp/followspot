@@ -1,3 +1,5 @@
+import { unzoom } from "./tour.ts";
+
 const COLORS = ["var(--fs-accent)", "#ffc53d", "#ff5d8f", "#4cc9a6", "#6b8cff"];
 
 /** Confetti from a point. Has a layer of its own because it outlives the tour. */
@@ -22,6 +24,7 @@ export function burst(x: number, y: number) {
   });
   document.body.append(layer);
   layer.showPopover();
+  unzoom(layer);
   // Animations need the element in the page.
   Promise.all(flights.map(([bit, frames, duration]) => bit.animate([...frames], { duration, fill: "both" }).finished)).finally(() => layer.remove());
 }
