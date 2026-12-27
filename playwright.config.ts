@@ -5,7 +5,9 @@ const phone = ["motion.spec.ts", "features.spec.ts", "tours.spec.ts", "spots.spe
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
-  workers: 3, // Motion tests need steady frames, so leave some cores free.
+  // Motion tests need steady frames, so leave some cores free.
+  workers: process.env.CI ? 2 : 5,
+  retries: process.env.CI ? 2 : 0,
   use: { baseURL: "http://localhost:5199" },
   webServer: [
     { command: "pnpm dev", url: "http://localhost:5199", reuseExistingServer: true },
