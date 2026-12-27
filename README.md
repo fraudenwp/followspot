@@ -8,6 +8,9 @@ For React 18 and up, including Next.js and Vite. No runtime dependencies.
 
 ```
 npm install followspot
+pnpm add followspot
+yarn add followspot
+bun add followspot
 ```
 
 This is an early version, so the API may still change before 1.0.
