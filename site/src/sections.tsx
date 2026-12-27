@@ -47,6 +47,34 @@ export function Stress({ slow, setSlow }: { slow: boolean; setSlow: (v: boolean)
   );
 }
 
+export interface Look {
+  motion: "smooth" | "snappy" | "bouncy" | "gentle";
+  effect: "none" | "beam" | "pulse";
+}
+const looks = { motion: ["smooth", "snappy", "bouncy", "gentle"], effect: ["none", "beam", "pulse"] } as const;
+
+export function Moves({ look, setLook }: { look: Look; setLook: (look: Look) => void }) {
+  const { start } = useTour("moves");
+  return (
+    <section className="moves">
+      <div>
+        <h2><span id="moves-title">Pick how it moves</span></h2>
+        <p>Quick and quiet for a tool people use all day, or a full show for a launch. One prop each.</p>
+      </div>
+      <div className="picks">
+        {(["motion", "effect"] as const).map((prop) => (
+          <div key={prop} id={prop} role="group" aria-label={prop}>
+            {looks[prop].map((value) => (
+              <button key={value} aria-pressed={look[prop] === value} onClick={() => setLook({ ...look, [prop]: value })}>{value}</button>
+            ))}
+          </div>
+        ))}
+        <button className="run" onClick={start}>Run it</button>
+      </div>
+    </section>
+  );
+}
+
 export function Rehearsal() {
   return (
     <section className="rehearsal">
@@ -138,7 +166,7 @@ function Help() {
         <li><b>Crosses pages.</b> Give a step a route and pass your router.</li>
         <li><b>Remembers.</b> A finished tour stays away, and a reload goes on where it stopped.</li>
         <li><b>Respects people.</b> Works from the keyboard, returns focus, and stays still when reduced motion is on.</li>
-        <li><b>Stays small.</b> About 12 KB of JavaScript, gzipped, and nothing else to install.</li>
+        <li><b>Stays small.</b> About 13 KB of JavaScript, gzipped, and nothing else to install.</li>
       </ul>
     </section>
   );

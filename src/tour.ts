@@ -1,4 +1,5 @@
 import { createHints } from "./hints.ts";
+import { burst } from "./burst.ts";
 import { browserStore, type Progress, type Store } from "./progress.ts";
 import { Spring, type SpringConfig } from "./spring.ts";
 
@@ -25,6 +26,8 @@ export interface Anchor {
   padding?: number;
   /** Corner radius of the light. Follows the target's own corners by default. */
   radius?: number;
+  /** Width of the card, for example to fit a picture. Default 328. */
+  width?: number;
   /** Set to false to block clicks on the lit element. */
   interactive?: boolean;
   /** DOM event on the target that moves the tour on, such as "click". Replaces the Next button. */
@@ -60,6 +63,15 @@ export interface TourState {
 interface Box { x: number; y: number; w: number; h: number; r: number }
 type Axis = "x" | "y";
 type Light = Record<keyof Box, Spring>;
+
+/** `pace` 2 is twice as fast. `bounce` is added to the usual bounce, from -0.2 to 0.5. */
+export interface Motion { pace?: number; bounce?: number }
+const MOTIONS = {
+  smooth: { pace: 1, bounce: 0 },
+  snappy: { pace: 1.6, bounce: -0.06 },
+  bouncy: { pace: 1.05, bounce: 0.2 },
+  gentle: { pace: 0.7, bounce: -0.1 },
+} satisfies Record<string, Motion>;
 
 /** An extra light. Without an element of its own it stays inside the main one. */
 interface Beam { target: Target | null; el: Element | null; light: Light; box: Box }
@@ -157,6 +169,13 @@ export interface TourOptions<S extends Anchor = Step> {
   /** Defaults for every step. */
   padding?: number;
   radius?: number;
+  width?: number;
+  /** How the light and the card move. Default "smooth". */
+  motion?: keyof typeof MOTIONS | Motion;
+  /** "beam" draws the light coming down from above the page, "pulse" sends rings out from what is lit. */
+  effect?: "none" | "beam" | "pulse";
+  /** Throws confetti when a tour is finished. */
+  celebrate?: boolean;
   /** Playback rate, for debugging the motion. */
   speed?: number;
 }
@@ -305,7 +324,12 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     ready().then((ok) => ok && store?.save(progress)).catch(console.error);
   }
 
-  const cardWidth = () => Math.min(CARD_WIDTH, innerWidth - EDGE * 2);
+  const cardWidth = () => Math.min(steps()[index]?.width ?? options.width ?? CARD_WIDTH, innerWidth - EDGE * 2);
+  function tune({ response, bounce }: SpringConfig): SpringConfig {
+    const { motion = "smooth" } = options;
+    const m: Motion = typeof motion === "string" ? MOTIONS[motion] : motion;
+    return { response: response / Math.max(0.1, m.pace ?? 1), bounce: clamp(bounce + (m.bounce ?? 0), 0, 0.7) };
+  }
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   const shapeOf = (step?: Anchor) => ({ pad: step?.padding ?? options.padding ?? PAD, radius: step?.radius ?? options.radius });
@@ -444,7 +468,9 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       for (const a of AXES) l[a].velocity += oldSpeed[a] - scrollSpeed(a);
     }
     const travel = Math.max(far, Math.hypot(light.x.value, light.y.value));
-    move = { response: 0.5 + Math.min(0.35, travel / 5000), bounce: far ? 0 : 0.14 };
+    move = tune({ response: 0.5 + Math.min(0.35, travel / 5000), bounce: 0.14 });
+    // The page scrolls on the same spring, and a page that overshoots feels broken.
+    if (far) move.bounce = 0;
     seen = { box, scroll: scrollSum() };
     absorbCard = true;
     if (calm()) {
@@ -480,7 +506,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   function shine(l: Light, box: Box, dt: number): Box {
     l.x.step(0, dt, move);
     l.y.step(0, dt, move);
-    for (const k of ["w", "h", "r"] as const) l[k].step(0, dt, SIZE);
+    for (const k of ["w", "h", "r"] as const) l[k].step(0, dt, tune(SIZE));
     const hole = { ...box };
     for (const k of KEYS) hole[k] += l[k].value;
     // Fast travel stretches the light along its path, like a real beam being swung.
@@ -552,7 +578,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     seen = { box, scroll };
 
     dim.step(closing ? 0 : 1, dt, FADE);
-    shown.step(closing || showing < 0 ? 0 : 1, dt, closing ? FADE : SIZE);
+    shown.step(closing || showing < 0 ? 0 : 1, dt, closing ? FADE : tune(SIZE));
 
     const hole = shine(light, box, dt);
     // A beam on its way back is done once it sits inside the main light.
@@ -578,10 +604,10 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     }
     absorbCard = false;
     spot = at;
-    card.x.step(0, dt, CARD);
-    card.y.step(0, dt, CARD);
-    card.w.step(cardWidth(), dt, SIZE);
-    card.h.step(cardHeight, dt, SIZE);
+    card.x.step(0, dt, tune(CARD));
+    card.y.step(0, dt, tune(CARD));
+    card.w.step(cardWidth(), dt, tune(SIZE));
+    card.h.step(cardHeight, dt, tune(SIZE));
 
     ui.draw(hole, holes, dim.value, { x: at.x + card.x.value, y: at.y + card.y.value, w: card.w.value, h: card.h.value }, shown.value);
     if (closing && dim.value < 0.004 && shown.value < 0.004) teardown();
@@ -814,6 +840,10 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   function end(reason: EndReason = "close") {
     if (!ui || closing) return;
     stopScrolling();
+    if (reason === "done" && options.celebrate && showing >= 0 && !calm()) {
+      const { x, y } = el ? boxOf(el) : (spot ?? boxOf(null));
+      burst(x, y);
+    }
     closing = true;
     const b = origin?.isConnected ? origin.getBoundingClientRect() : null;
     if (b && b.bottom > 0 && b.top < innerHeight) anchor(origin);
@@ -844,6 +874,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   function mount() {
     const root = document.createElement("div");
     root.className = "fs-root";
+    if (options.effect && options.effect !== "none") root.classList.add(`fs-${options.effect}`);
     root.popover = "manual"; // The top layer beats every z-index in the host app.
     const closable = options.closable !== false;
     const footer = options.custom
@@ -851,7 +882,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       : `<div class="fs-foot"><div class="fs-count"></div>
           <button type="button" class="fs-back"></button><button type="button" class="fs-next"></button></div>
         ${closable ? `<button type="button" class="fs-close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>` : ""}`;
-    root.innerHTML = `<svg class="fs-dim" aria-hidden="true"><path fill-rule="evenodd"/></svg><div class="fs-ring"></div>
+    root.innerHTML = `<svg class="fs-dim" aria-hidden="true"><path fill-rule="evenodd"/></svg>${options.effect === "beam" ? `<div class="fs-rays" aria-hidden="true"></div>` : ""}<div class="fs-ring"></div>
       <div class="fs-card" role="dialog" tabindex="-1">
         <div class="fs-panes" aria-live="polite"></div>${footer}
       </div>
@@ -870,6 +901,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     const cursor = q(".fs-cursor");
     /** Cuts for the extra lights. Each one clips the dark once more, so overlapping lights add up. */
     const cuts: { clip: SVGElement; path: SVGElement; group: SVGElement; ring: HTMLElement }[] = [];
+    const rays = root.querySelector<HTMLElement>(".fs-rays");
     let from = { x: 0, y: 0 };
     let demo: Animation[] = [];
     /** The step waits for its own event, so nothing else may move on. */
@@ -960,6 +992,32 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       node.style.cssText = `opacity:${h.w > 1 ? alpha : 0};width:${h.w}px;height:${h.h}px;border-radius:${h.r}px;transform:translate(${h.x - h.w / 2}px,${h.y - h.h / 2}px)`;
     };
     const svg = (tag: string) => document.createElementNS("http://www.w3.org/2000/svg", tag);
+
+    /** A cone from a lamp above the page down to each light. */
+    function drawRays(holes: Box[], alpha: number) {
+      const lamp = { x: innerWidth / 2, y: -innerHeight * 0.35 };
+      if (rays!.childElementCount !== holes.length) rays!.innerHTML = "<b><i></i></b>".repeat(holes.length);
+      rays!.style.opacity = `${alpha}`;
+      holes.forEach((h, n) => {
+        const outer = rays!.children[n] as HTMLElement;
+        const cone = outer.firstElementChild as HTMLElement;
+        // Still far above the screen, where a cone from the lamp makes no sense.
+        outer.hidden = h.w <= 1 || h.y - h.h / 2 <= lamp.y;
+        if (outer.hidden) return;
+        // The two outermost corners as seen from the lamp, pulled in a little because corners are round.
+        const [w, t] = [h.w / 2 - h.r * 0.3, h.h / 2 - h.r * 0.3];
+        const corners = [[-w, -t], [w, -t], [w, t], [-w, t]].map(([dx, dy]) => {
+          const [x, y] = [h.x + dx!, h.y + dy!];
+          // Degrees the way CSS counts them: clockwise, starting at the top.
+          return { x, y, deg: 180 - (Math.atan2(x - lamp.x, y - lamp.y) * 180) / Math.PI };
+        }).sort((a, b) => a.deg - b.deg);
+        const [a, b] = [corners[0]!, corners[3]!];
+        const soft = (b.deg - a.deg) * 0.42;
+        outer.style.clipPath = `path(evenodd, "${cutOut(h)}")`;
+        cone.style.clipPath = `polygon(${[lamp, a, h, b].map((p) => `${p.x}px ${p.y}px`).join(",")})`;
+        cone.style.background = `conic-gradient(at ${lamp.x}px ${lamp.y}px, transparent ${a.deg}deg, var(--fs-beam) ${a.deg + soft}deg ${b.deg - soft}deg, transparent ${b.deg}deg)`;
+      });
+    }
 
     function setCuts(count: number) {
       while (cuts.length < count) {
@@ -1103,6 +1161,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
           cut.path.setAttribute("d", cutOut(more[n]!));
           drawRing(cut.ring, more[n]!, alpha);
         });
+        if (rays) drawRays([h, ...more], alpha);
         from = { x: c.x - h.x, y: c.y - h.y };
         cursor.style.transform = `translate(${h.x}px,${h.y}px)`;
         const scale = calm() ? 1 : 0.5 + 0.5 * grow;

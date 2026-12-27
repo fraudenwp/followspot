@@ -7,7 +7,7 @@ import {
 import { createPortal } from "react-dom";
 import { createTour, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
-export type { Align, EndReason, Labels, Progress, Side, Store, Target } from "./tour.ts";
+export type { Align, EndReason, Labels, Motion, Progress, Side, Store, Target } from "./tour.ts";
 
 export interface TourStep extends Anchor {
   title: ReactNode;
@@ -41,7 +41,8 @@ export interface CardProps extends TourControls {
 
 type Passed =
   | "steps" | "tours" | "hints" | "remember" | "navigate" | "basePath" | "wait" | "onEnd" | "onStepChange" | "speed"
-  | "closable" | "outside" | "progress" | "keyboard" | "padding" | "radius";
+  | "closable" | "outside" | "progress" | "keyboard" | "padding" | "radius" | "width" | "motion"
+  | "effect" | "celebrate";
 
 export interface TourProviderProps extends Pick<TourOptions<TourStep>, Passed> {
   /** Starts a tour by itself, by name or `true` for the first one. Not again once it was seen, if `remember` is set. */
@@ -160,6 +161,10 @@ export function TourProvider(props: TourProviderProps) {
       get keyboard() { return latest.current.keyboard; },
       get padding() { return latest.current.padding; },
       get radius() { return latest.current.radius; },
+      get width() { return latest.current.width; },
+      get motion() { return latest.current.motion; },
+      get effect() { return latest.current.effect; },
+      get celebrate() { return latest.current.celebrate; },
       onStepChange: (change) => latest.current.onStepChange?.(change),
       onEnd: (result) => latest.current.onEnd?.(result),
       onChange: (next) => setState(next),

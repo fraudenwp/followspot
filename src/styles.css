@@ -6,6 +6,29 @@
   --fs-accent: #14161c;
   --fs-on-accent: #fff;
   --fs-radius: 18px;
+  --fs-edge: rgb(0 0 0 / 0.05);
+  --fs-beam: rgb(255 255 255 / 0.36);
+}
+/* Follows the usual ways to mark a dark page. data-fs-theme works too, on any element, and "auto" asks the system. */
+:where(.dark, [data-theme="dark"], [data-fs-theme="dark"]) {
+  --fs-dim: rgb(0 0 0 / 0.72);
+  --fs-bg: #1e2027;
+  --fs-text: #f2f3f7;
+  --fs-muted: #a7adbb;
+  --fs-accent: #f2f3f7;
+  --fs-on-accent: #16181e;
+  --fs-edge: rgb(255 255 255 / 0.1);
+}
+@media (prefers-color-scheme: dark) {
+  :where([data-fs-theme="auto"]) {
+    --fs-dim: rgb(0 0 0 / 0.72);
+    --fs-bg: #1e2027;
+    --fs-text: #f2f3f7;
+    --fs-muted: #a7adbb;
+    --fs-accent: #f2f3f7;
+    --fs-on-accent: #16181e;
+    --fs-edge: rgb(255 255 255 / 0.1);
+  }
 }
 .fs-root {
   position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; border: 0;
@@ -19,11 +42,22 @@
   position: absolute; top: 0; left: 0; contain: strict; overflow: visible;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5), 0 0 44px 2px rgb(255 255 255 / 0.2);
 }
+.fs-rays { mix-blend-mode: screen; mask-image: linear-gradient(#000, rgb(0 0 0 / 0.45)); }
+.fs-rays, .fs-rays b, .fs-rays i { position: absolute; inset: 0; }
+.fs-rays b[hidden] { display: none; }
+.fs-pulse .fs-ring { contain: layout style; }
+.fs-pulse .fs-ring::before, .fs-pulse .fs-ring::after {
+  content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgb(255 255 255 / 0.75); animation: fs-ring 2.4s ease-out infinite;
+}
+.fs-pulse .fs-ring::after { animation-delay: -1.2s; }
+@keyframes fs-ring { from { inset: 0; opacity: 0.8; } to { inset: -26px; border-radius: 34px; opacity: 0; } }
+.fs-burst { position: fixed; inset: 0; width: auto; height: auto; max-width: none; max-height: none; margin: 0; padding: 0; border: 0; overflow: hidden; background: none; pointer-events: none; }
+.fs-burst i { position: absolute; width: 9px; height: 9px; margin: -4px; border-radius: 2px; }
 .fs-locked .fs-ring { pointer-events: auto; }
 .fs-card {
   position: absolute; top: 0; left: 0; overflow: hidden; contain: layout; pointer-events: auto;
   background: var(--fs-bg); border-radius: var(--fs-radius);
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.05), 0 6px 14px rgb(8 10 20 / 0.12), 0 28px 64px -12px rgb(8 10 20 / 0.4);
+  box-shadow: 0 0 0 1px var(--fs-edge), 0 6px 14px rgb(8 10 20 / 0.12), 0 28px 64px -12px rgb(8 10 20 / 0.4);
 }
 .fs-pane { position: absolute; top: 0; left: 0; padding: 20px 22px 4px; }
 .fs-pane h2 { margin: 0 0 6px; font-size: 17px; line-height: 1.3; font-weight: 640; letter-spacing: -0.012em; text-wrap: balance; }
@@ -41,7 +75,7 @@
   display: grid; place-items: center; cursor: pointer; background: none; color: var(--fs-muted); transition: scale 0.15s, background 0.15s;
 }
 .fs-close svg { width: 12px; height: 12px; fill: none; stroke: currentColor; stroke-width: 1.6; stroke-linecap: round; }
-.fs-close:hover { background: rgb(0 0 0 / 0.05); }
+.fs-close:hover { background: color-mix(in srgb, var(--fs-text) 6%, transparent); }
 .fs-close:active { scale: 0.92; }
 .fs-close:focus-visible { outline: 2px solid #3b7cff; outline-offset: 1px; }
 .fs-card:has(.fs-close) .fs-pane h2 { padding-right: 22px; }
@@ -56,7 +90,7 @@
 }
 .fs-foot button:active { scale: 0.96; }
 .fs-foot button:focus-visible { outline: 2px solid #3b7cff; outline-offset: 2px; }
-.fs-back:hover { background: rgb(0 0 0 / 0.05); }
+.fs-back:hover { background: color-mix(in srgb, var(--fs-text) 6%, transparent); }
 .fs-foot .fs-next { background: var(--fs-accent); color: var(--fs-on-accent); min-width: 68px; }
 .fs-foot .fs-back.off { opacity: 0; pointer-events: none; }
 .fs-next[aria-busy="true"] { animation: fs-wait 1s 0.25s ease-in-out infinite alternate; }
@@ -95,4 +129,4 @@
   .fs-foot button { height: 44px; padding: 0 18px; }
   .fs-close { top: 5px; right: 5px; width: 44px; height: 44px; }
 }
-@media (prefers-reduced-motion: reduce) { .fs-hint::before { animation: none; } .fs-list *, .fs-hint, .fs-hint::after { transition: none; } .fs-root *, .fs-root { transition: none !important; } .fs-next[aria-busy="true"] { animation: none; opacity: 0.6; } }
+@media (prefers-reduced-motion: reduce) { .fs-hint::before, .fs-pulse .fs-ring::before, .fs-pulse .fs-ring::after { animation: none; } .fs-pulse .fs-ring::before, .fs-pulse .fs-ring::after { opacity: 0; } .fs-list *, .fs-hint, .fs-hint::after { transition: none; } .fs-root *, .fs-root { transition: none !important; } .fs-next[aria-busy="true"] { animation: none; opacity: 0.6; } }

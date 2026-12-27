@@ -150,6 +150,18 @@ Lists tours and ticks off the ones that were finished. Each row starts its tour.
 
 Pass `done` on an item to decide for yourself when it is ticked.
 
+## Motion and effects
+
+```tsx
+<TourProvider steps={steps} motion="bouncy" effect="beam" celebrate>
+```
+
+`motion` is `"smooth"` (default), `"snappy"`, `"bouncy"` or `"gentle"`. For something in between pass `{ pace: 1.3, bounce: 0.1 }`. A `pace` of 2 is twice as fast, and `bounce` is added to the normal amount.
+
+`effect="beam"` draws the light coming down from above the page. `--fs-beam` is its colour. `effect="pulse"` sends rings out from the target. `celebrate` throws confetti when a tour is finished, not when it is skipped.
+
+With reduced motion turned on in the system, the light jumps straight to its target and there are no rings or confetti.
+
 ## Steps
 
 | Field | |
@@ -159,6 +171,7 @@ Pass `done` on an item to decide for yourself when it is ticked.
 | `also` | More targets to light in the same step. The light splits to reach them and joins up again afterwards. |
 | `side`, `align` | `"bottom"`, `"top"`, `"right"` or `"left"`, and `"start"`, `"center"` or `"end"`. Another side is used if the card does not fit. |
 | `padding`, `radius` | Shape of the light. By default 8px around the target, with the target's own corners. |
+| `width` | Width of the card in pixels, for example to fit a picture. Default 328. |
 | `route` | Page the target is on. |
 | `advanceOn` | DOM event on the target that moves the tour on. Hides the Next button. |
 | `cursor` | `true` shows a pointer that goes to the target and clicks it, as a demonstration. Goes well with `advanceOn`. |
@@ -185,7 +198,8 @@ Pass `done` on an item to decide for yourself when it is ticked.
 | `keyboard` | `false` turns off the arrow keys and Escape. |
 | `progress` | `"dots"`, `"text"` or `"none"`. Dots by default, text above eight steps. |
 | `labels` | `{ next, back, done, skip, close, progress, hint, ticked, open }`. `progress` is a function: `(current, total) => string`. The last three are for screen readers. |
-| `padding`, `radius` | Defaults for every step. |
+| `motion`, `effect`, `celebrate` | See [Motion and effects](#motion-and-effects). |
+| `padding`, `radius`, `width` | Defaults for every step. |
 | `wait` | Milliseconds to wait for a missing target. Default 3000. |
 | `card` | Your own component for the whole card. Gets `step` and everything from `useTour()`. |
 
@@ -194,6 +208,8 @@ Pass `done` on an item to decide for yourself when it is ticked.
 ## Styling
 
 Override the variables on `:root`: `--fs-dim`, `--fs-bg`, `--fs-text`, `--fs-muted`, `--fs-accent`, `--fs-on-accent`, `--fs-radius`. `--fs-hint-z` is the `z-index` of the dots, 40 by default.
+
+The dark theme turns on inside `.dark`, `data-theme="dark"` or `data-fs-theme="dark"`. To follow the system instead, put `data-fs-theme="auto"` on `<html>`. Your own variables win over both themes.
 
 ## Without React
 

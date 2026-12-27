@@ -5,7 +5,7 @@ import { TourProvider, type TourStep } from "followspot";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Console } from "./console.tsx";
-import { Code, Gels, Hero, Rehearsal, Stress, gels } from "./sections.tsx";
+import { Code, Gels, Hero, Moves, Rehearsal, Stress, gels, type Look } from "./sections.tsx";
 
 const steps: TourStep[] = [
   { target: "#move", title: "It lands on a word", content: "The light takes the size and corners of whatever it points at." },
@@ -25,6 +25,11 @@ const tours: Record<string, TourStep[]> = {
   press: [
     { target: "#go", cursor: true, advanceOn: "click", title: "Your turn", content: "The pointer shows what to do. The tour goes on when you press GO yourself." },
     { target: ".stage", title: "There it is", content: "The next cue is on stage." },
+  ],
+  moves: [
+    { target: "#moves-title", title: "From here", content: "Keep an eye on how it leaves." },
+    { target: "#motion", title: "To here", content: "Each style changes how fast it travels and how it lands." },
+    { target: "#effect", title: "And here", content: "Press Done for the confetti." },
   ],
   dialog: [
     { target: "#open-notes", title: "This opens a dialog", content: "Press Next and the tour opens it for you." },
@@ -46,12 +51,14 @@ const hints: Record<string, TourStep> = {
 function App() {
   const [gel, setGel] = useState(gels[0]!);
   const [slow, setSlow] = useState(false);
+  const [look, setLook] = useState<Look>({ motion: "smooth", effect: "none" });
   return (
-    <TourProvider steps={steps} tours={tours} hints={hints} speed={slow ? 0.2 : 1}>
+    <TourProvider steps={steps} tours={tours} hints={hints} speed={slow ? 0.2 : 1} {...look} celebrate>
       <style>{`:root { --gel: ${gel.color}; --gel-ink: ${gel.ink}; --gel-dim: ${gel.dim}; }`}</style>
       <Hero />
       <Console />
       <Stress slow={slow} setSlow={setSlow} />
+      <Moves look={look} setLook={setLook} />
       <Rehearsal />
       <Gels gel={gel} setGel={setGel} />
       <Code />

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0
+
+- Dark theme, picked up from `.dark` or `data-theme="dark"`, or from the system with `data-fs-theme="auto"`.
+- `motion`: `"smooth"`, `"snappy"`, `"bouncy"`, `"gentle"`, or your own `{ pace, bounce }`.
+- `effect`: `"beam"` or `"pulse"`.
+- `celebrate` throws confetti at the end of a tour.
+- `width` for the card, per step or for all of them.
+
 ## 0.4.0
 
 - `also` lights several elements in one step. The light splits and joins up again.

@@ -63,3 +63,17 @@ test("the checklist and the hints on the site work", async ({ page }) => {
   await expect(page.locator(".fs-hint[aria-label='Another one']")).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test("the motion picker on the site works", async ({ page }) => {
+  await page.goto("http://localhost:5401/");
+  await page.getByRole("button", { name: "snappy" }).click();
+  await page.getByRole("button", { name: "beam" }).click();
+  await page.getByRole("button", { name: "Run it" }).click();
+  await expect(page.locator(".fs-rays i")).toHaveCount(1);
+  for (const title of ["From here", "To here", "And here"]) {
+    await expect(page.locator("#fs-title").last()).toHaveText(title);
+    await page.locator(".fs-next").click();
+  }
+  await expect(page.locator(".fs-burst")).toHaveCount(1);
+  await expect(page.locator(".fs-burst, .fs-root")).toHaveCount(0);
+});
