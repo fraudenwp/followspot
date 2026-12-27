@@ -26,7 +26,19 @@ const SPRING_EASE =
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number }) {
+export interface TourOptions {
+  steps: Step[];
+  /** Milliseconds to wait for a target that is not on the page yet. Default 3000. */
+  wait?: number;
+  /** Playback rate, for debugging the motion. */
+  speed?: number;
+}
+
+const isReady = (node: Element) => node.isConnected && node.getClientRects().length > 0;
+/** First visible match, so a hidden mobile or desktop twin does not win. */
+const find = (selector: string) => [...document.querySelectorAll(selector)].find(isReady) ?? null;
+
+export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
   // Every light spring holds the distance to the live target, not a screen position.
   // The light therefore sticks to the target while the page scrolls, and since our own
   // scrolling uses the same spring, both read as one motion.
@@ -37,6 +49,9 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
   const scrolls = new Map<Element, { pos: Spring; to: number }>();
 
   let index = 0;
+  /** Step whose text is in the card, -1 before the first one appears. */
+  let showing = -1;
+  let pending: { i: number; until: number } | null = null;
   let el: Element | null = null;
   let chain: Element[] = [];
   let origin: Element | null = null;
@@ -51,6 +66,7 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
   let ui: ReturnType<typeof mount> | null = null;
   let returnFocus: Element | null = null;
 
+  const cardWidth = () => Math.min(CARD_WIDTH, innerWidth - EDGE * 2);
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   function boxOf(node: Element | null): Box {
@@ -62,6 +78,9 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
     const own = css.endsWith("%") ? (parseFloat(css) / 100) * Math.min(b.width, b.height) : parseFloat(css) || 0;
     return { x: b.left + b.width / 2, y: b.top + b.height / 2, w, h, r: Math.min(own + PAD, w / 2, h / 2) };
   }
+
+  /** Box of the current target. A target that left the page keeps its last known box. */
+  const currentBox = () => (el && !isReady(el) && seen ? seen.box : boxOf(el));
 
   /** Scrollable ancestors, inner to outer. Ends at a fixed ancestor. */
   function scrollChain(node: Element | null): Element[] {
@@ -115,7 +134,7 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
 
   /** Re-anchors the light to another element without moving it or losing its speed. */
   function anchor(next: Element | null) {
-    const now = boxOf(el);
+    const now = currentBox();
     const oldSpeed = scrollSpeed();
     el = next;
     chain = scrollChain(next);
@@ -125,7 +144,7 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
     light.y.velocity += oldSpeed - scrollSpeed();
     const travel = Math.max(far, Math.hypot(light.x.value, light.y.value));
     move = { response: 0.5 + Math.min(0.35, travel / 5000), bounce: far ? 0 : 0.14 };
-    seen = null;
+    seen = { box, scroll: scrollSum() };
     absorbCard = true;
     if (calm()) {
       for (const k of KEYS) Object.assign(light[k], { value: 0, velocity: 0 });
@@ -134,7 +153,7 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
   }
 
   function place(box: Box): { x: number; y: number; side: Side | null } {
-    const w = Math.min(CARD_WIDTH, innerWidth - EDGE * 2);
+    const w = cardWidth();
     const h = cardHeight;
     const mid = { x: innerWidth / 2, y: innerHeight / 2, side: null };
     if (!el) return mid;
@@ -161,6 +180,10 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
     last = now;
     if (!ui) return;
 
+    // Frameworks replace nodes on re-render, so a lost target is looked up again.
+    if (!pending && !closing && el && !isReady(el)) pending = { i: index, until: now + wait };
+    if (pending && (find(steps[pending.i]!.target!) || now > pending.until)) goTo(pending.i, true);
+
     for (const [s, m] of scrolls) {
       m.pos.step(m.to, dt, move);
       const done = Math.abs(m.pos.value - m.to) < 0.3 && Math.abs(m.pos.velocity) < 5;
@@ -168,7 +191,7 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
       if (done) scrolls.delete(s);
     }
 
-    const box = boxOf(el);
+    const box = currentBox();
     const scroll = scrollSum();
     if (seen) {
       // A layout change moves the target without any scrolling: spring over it, don't jump.
@@ -189,7 +212,7 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
     light.y.step(0, dt, move);
     for (const k of ["w", "h", "r"] as const) light[k].step(0, dt, SIZE);
     dim.step(closing ? 0 : 1, dt, FADE);
-    shown.step(closing ? 0 : 1, dt, closing ? FADE : SIZE);
+    shown.step(closing || showing < 0 ? 0 : 1, dt, closing ? FADE : SIZE);
 
     const hole = { ...box };
     for (const k of KEYS) hole[k] += light[k].value;
@@ -217,48 +240,70 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
     spot = at;
     card.x.step(0, dt, CARD);
     card.y.step(0, dt, CARD);
-    card.w.step(Math.min(CARD_WIDTH, innerWidth - EDGE * 2), dt, SIZE);
+    card.w.step(cardWidth(), dt, SIZE);
     card.h.step(cardHeight, dt, SIZE);
 
     ui.draw(hole, dim.value, { x: at.x + card.x.value, y: at.y + card.y.value, w: card.w.value, h: card.h.value }, shown.value);
     if (closing && dim.value < 0.004 && shown.value < 0.004) teardown();
   }
 
-  function goTo(i: number) {
-    if (i < 0) return;
+  function goTo(i: number, giveUp = false) {
+    if (!ui || closing || i < 0) return;
     if (i >= steps.length) return end();
+    const step = steps[i]!;
+    const node = step.target ? find(step.target) : null;
+    if (step.target && !node) {
+      if (!giveUp) {
+        if (pending?.i !== i) pending = { i, until: performance.now() + wait };
+        ui.busy(true);
+        return;
+      }
+      console.warn(`[followspot] "${step.target}" never appeared, showing the step without a light.`);
+    }
+    pending = null;
+    ui.busy(false);
     const dir = Math.sign(i - index);
     index = i;
+    if (showing < 0) {
+      const birth = currentBox();
+      spot = { x: birth.x, y: birth.y, side: null };
+      for (const s of [card.x, card.y]) Object.assign(s, { value: 0, velocity: 0 });
+    }
     spot = spot && { ...spot, side: null };
-    // TODO: wait for targets that mount late. A missing one shows a centred card for now.
-    const step = steps[i]!;
-    anchor(step.target ? document.querySelector(step.target) : null);
-    cardHeight = ui!.show(step, i, dir);
+    anchor(node);
+    if (showing !== i) cardHeight = ui.show(step, i, dir);
+    if (showing < 0) {
+      Object.assign(card.w, { value: cardWidth(), velocity: 0 });
+      Object.assign(card.h, { value: cardHeight, velocity: 0 });
+      ui.next.focus({ preventScroll: true });
+    }
+    showing = i;
   }
 
   function start(from: Element | null = null) {
     if (!steps.length) return;
     if (ui) {
       closing = false;
-      return goTo(0);
+      goTo(0);
+      if (showing >= 0) ui.next.focus({ preventScroll: true });
+      return;
     }
     origin = from;
     closing = false;
     index = 0;
-    returnFocus = document.activeElement;
+    showing = -1;
+    // Safari does not focus a button on click, so prefer the trigger itself.
+    returnFocus = from ?? document.activeElement;
     ui = mount();
     // Born from the trigger, or an iris closing in from the whole screen.
+    // The light waits there if the first target is not on the page yet.
     el = from;
     chain = scrollChain(from);
+    seen = null;
     const iris = { w: innerWidth * 1.3, h: innerHeight * 1.3, r: 80 };
     for (const k of KEYS) Object.assign(light[k], { value: from || !(k in iris) ? 0 : iris[k as "w"], velocity: 0 });
-    for (const s of [dim, shown, card.x, card.y]) Object.assign(s, { value: 0, velocity: 0 });
-    const birth = boxOf(from);
-    spot = { x: birth.x, y: birth.y, side: null };
+    for (const s of [dim, shown]) Object.assign(s, { value: 0, velocity: 0 });
     goTo(0);
-    Object.assign(card.w, { value: Math.min(CARD_WIDTH, innerWidth - EDGE * 2), velocity: 0 });
-    Object.assign(card.h, { value: cardHeight, velocity: 0 });
-    ui.next.focus({ preventScroll: true });
     last = performance.now();
     raf = requestAnimationFrame(frame);
   }
@@ -267,6 +312,7 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
     if (!ui || closing) return;
     stopScrolling();
     closing = true;
+    pending = null;
     const b = origin?.isConnected ? origin.getBoundingClientRect() : null;
     if (b && b.bottom > 0 && b.top < innerHeight) anchor(origin);
     if (returnFocus instanceof HTMLElement) returnFocus.focus({ preventScroll: true });
@@ -303,7 +349,10 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
     const on = { signal: abort.signal, passive: true };
     addEventListener("wheel", stopScrolling, on);
     addEventListener("touchmove", stopScrolling, on);
-    addEventListener("resize", () => (absorbCard = true), on);
+    addEventListener("resize", () => {
+      absorbCard = true;
+      if (showing >= 0) cardHeight = fit();
+    }, on);
     addEventListener("keydown", (e) => {
       if (closing || (e.target as Element).closest?.("input, textarea, select, [contenteditable]")) return;
       if (e.key === "Escape") end();
@@ -317,8 +366,15 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
       return a;
     };
 
+    const fit = () => {
+      const pane = panes.lastElementChild as HTMLElement;
+      pane.style.width = `${cardWidth()}px`;
+      return pane.offsetHeight + foot.offsetHeight;
+    };
+
     return {
       next,
+      busy: (on: boolean) => next.setAttribute("aria-busy", `${on}`),
       remove() {
         abort.abort();
         root.remove();
@@ -334,7 +390,6 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
         }
         const pane = document.createElement("div");
         pane.className = "fs-pane";
-        pane.style.width = `${Math.min(CARD_WIDTH, innerWidth - EDGE * 2)}px`;
         const title = Object.assign(document.createElement("h2"), { id: "fs-title", textContent: step.title });
         const body = Object.assign(document.createElement("p"), { id: "fs-body", textContent: step.content });
         pane.append(title, body);
@@ -348,7 +403,7 @@ export function createTour({ steps, speed = 1 }: { steps: Step[]; speed?: number
         next.textContent = i === steps.length - 1 ? "Done" : "Next";
         back.classList.toggle("off", i === 0);
         back.disabled = i === 0;
-        return pane.offsetHeight + foot.offsetHeight;
+        return fit();
       },
       draw(h: Box, alpha: number, c: { x: number; y: number; w: number; h: number }, grow: number) {
         const [l, t, r] = [h.x - h.w / 2, h.y - h.h / 2, h.r];

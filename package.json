@@ -5,11 +5,13 @@
   "type": "module",
   "license": "MIT",
   "scripts": {
-    "dev": "vite playground",
+    "dev": "vite playground --port 5199 --strictPort",
     "test": "node --test src/*.test.ts",
+    "test:e2e": "playwright test",
     "typecheck": "tsc --noEmit"
   },
   "devDependencies": {
+    "@playwright/test": "^1.66.1",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",

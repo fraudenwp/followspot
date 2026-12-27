@@ -11,7 +11,7 @@ document.querySelector("#list")!.innerHTML = Array.from(
 ).join("");
 
 const tour = createTour({ steps });
-Object.assign(window, { tour });
+Object.assign(window, { tour, createTour });
 
 const run: Record<string, (from: Element) => void> = {
   followspot: (from) => tour.start(from),

@@ -38,3 +38,7 @@
 .fs-back:hover { background: rgb(0 0 0 / 0.05); }
 .fs-root .fs-next { background: var(--fs-accent); color: var(--fs-on-accent); min-width: 68px; }
 .fs-root .fs-back.off { opacity: 0; pointer-events: none; }
+.fs-next[aria-busy="true"] { animation: fs-wait 1s 0.25s ease-in-out infinite alternate; }
+@keyframes fs-wait { to { opacity: 0.45; } }
+@media (pointer: coarse) { .fs-root button { height: 44px; padding: 0 18px; } }
+@media (prefers-reduced-motion: reduce) { .fs-root *, .fs-root { transition: none !important; } .fs-next[aria-busy="true"] { animation: none; opacity: 0.6; } }

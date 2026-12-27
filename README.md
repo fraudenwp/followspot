@@ -20,6 +20,8 @@ button.onclick = () => tour.start(button);
 
 Passing the button to `start` makes the tour grow out of it and return to it at the end. Arrow keys move between steps, Escape closes.
 
+If a target is not on the page yet, the light stays where it is and moves once the element appears. After three seconds (`wait` in the options) the step shows as a centred card instead.
+
 ## Running it
 
 ```
@@ -29,13 +31,13 @@ pnpm dev
 
 The playground runs the same tour with followspot, driver.js and modern-tour, so you can compare them on one page.
 
-`pnpm test` runs the spring tests.
+`pnpm test` runs the spring tests. `pnpm test:e2e` checks the motion in Chromium, Firefox and WebKit, plus two phone sizes. It needs `pnpm exec playwright install` once.
 
 ## Still to do
 
 - React component and hook, with Next.js support
-- Targets that mount late, and tours across pages
-- Safari, Firefox and touch testing
+- Tours across pages
+- Checks on real phones
 
 ## License
 
