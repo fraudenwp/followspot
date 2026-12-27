@@ -3,9 +3,9 @@ import {
   type ComputedRef, type InjectionKey, type PropType, type ShallowRef, type VNode, type VNodeChild,
 } from "vue";
 import { live } from "./live.ts";
-import { createTour, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
+import { createTour, listOf, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
-export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target } from "./tour.ts";
+export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourSetup } from "./tour.ts";
 
 export interface TourStep extends Anchor {
   title: string | (() => VNodeChild);
@@ -36,6 +36,10 @@ interface Status {
   /** Index of the step in the card, -1 while nothing is shown. */
   index: number;
   total: number;
+  /** No step comes before the open one. */
+  isFirst: boolean;
+  /** The tour ends after the open step. False if its `next` is a function, since that is only asked on the way out. */
+  isLast: boolean;
   /** How the tour ended, undefined if it did not run yet. Stays "done" once it was finished. */
   seen: EndReason | undefined;
 }
@@ -67,6 +71,8 @@ function controls({ engine, state, stepsOf }: Shared, name?: string): TourContro
     active: computed(() => mine.value && state.value.active),
     index: computed(() => (mine.value ? state.value.index : -1)),
     total: computed(() => stepsOf(tour.value).length),
+    isFirst: computed(() => mine.value && state.value.isFirst),
+    isLast: computed(() => mine.value && state.value.isLast),
     seen: computed(() => state.value.seen[tour.value]),
     start: (from, at) => engine.start(from && "currentTarget" in from ? (from.currentTarget as Element | null) : from, at, name),
     forget: () => engine.forget(tour.value),
@@ -121,7 +127,7 @@ export const TourChecklist = defineComponent({
           return h("li", { key: item.tour }, h("button", {
             type: "button",
             class: { done },
-            onClick: (e: MouseEvent) => engine.start(e.currentTarget as Element, 0, item.tour),
+            onClick: (e: MouseEvent) => engine.start(e.currentTarget as Element, undefined, item.tour),
           }, [
             h("svg", { viewBox: "0 0 22 22", role: "img", "aria-label": done ? (words?.ticked ?? "Done:") : (words?.open ?? "To do:") }, [
               h("circle", { cx: 11, cy: 11, r: 9 }), h("path", { d: "M6.8 11.4l2.9 2.9 5.6-6.2" }),
@@ -143,10 +149,11 @@ export const TourProvider = defineComponent({
   name: "TourProvider",
   props: {
     steps: Array as PropType<TourStep[]>,
-    tours: Object as PropType<Record<string, TourStep[]>>,
+    tours: Object as PropType<Options["tours"]>,
     hints: Object as PropType<Record<string, TourStep>>,
     autoStart: any<boolean | string>(Boolean, String),
     remember: any<Options["remember"]>(Boolean, String, Object),
+    resume: flag,
     navigate: Function as PropType<Options["navigate"]>,
     basePath: String,
     labels: Object as PropType<Labels>,
@@ -158,18 +165,21 @@ export const TourProvider = defineComponent({
     padding: Number,
     radius: Number,
     width: Number,
+    scroll: flag,
+    scrollOffset: Number,
     motion: any<Options["motion"]>(String, Object),
     effect: String as PropType<Options["effect"]>,
     celebrate: Boolean,
     autoPlay: Number,
     speed: Number,
-    // These two are what `@end` and `@step-change` set.
+    // These are what `@end`, `@step-change` and `@missing` set.
     onEnd: Function as PropType<Options["onEnd"]>,
     onStepChange: Function as PropType<Options["onStepChange"]>,
+    onMissing: Function as PropType<Options["onMissing"]>,
   },
   setup(props, { slots }) {
     // More than one while old content is still fading out.
-    const shown = shallowRef<{ key: number; tour: string; index: number; slot: Slot }[]>([]);
+    const shown = shallowRef<{ key: number; tour: string; index: number; slot: Slot; place: Pick<TourState, "isFirst" | "isLast"> }[]>([]);
     let keys = 0;
 
     // The core reads its options when it needs them, so props can stay live.
@@ -179,9 +189,9 @@ export const TourProvider = defineComponent({
     }
     Object.defineProperty(options, "custom", { get: () => !!slots.card });
     options.onChange = (next) => { state.value = next; };
-    options.render = (slot, index, tour) => {
+    options.render = (slot, index, tour, place) => {
       const key = keys++;
-      shown.value = [...shown.value, { key, tour, index, slot }];
+      shown.value = [...shown.value, { key, tour, index, slot, place }];
       return () => { shown.value = shown.value.filter((s) => s.key !== key); };
     };
     const engine = createTour<TourStep>(options);
@@ -191,7 +201,7 @@ export const TourProvider = defineComponent({
       engine,
       state,
       labels: () => props.labels,
-      stepsOf: (tour) => (tour === "default" && props.steps) || props.tours?.[tour] || (props.hints?.[tour] ? [props.hints[tour]] : (engine.tours[tour] ?? [])),
+      stepsOf: (tour) => (tour === "default" && props.steps) || listOf(props.tours?.[tour]) || (props.hints?.[tour] ? [props.hints[tour]] : (engine.tours[tour] ?? [])),
     };
     provide(KEY, shared);
     const all = controls(shared);
@@ -218,12 +228,12 @@ export const TourProvider = defineComponent({
     const draw = (part: TourStep["title"]) => (typeof part === "function" ? part() : part);
     return () => [
       slots.default?.(),
-      shown.value.flatMap(({ key, tour, index, slot }) => {
+      shown.value.flatMap(({ key, tour, index, slot, place }) => {
         const step = shared.stepsOf(tour)[index];
         if (!step) return [];
         if (slots.card) {
           const { next, prev, goTo, skip, end, start, forget, highlight } = all;
-          const card = { step, index, tour, active: all.active.value, total: all.total.value, seen: all.seen.value, next, prev, goTo, skip, end, start, forget, highlight };
+          const card = { ...place, step, index, tour, active: all.active.value, total: all.total.value, seen: all.seen.value, next, prev, goTo, skip, end, start, forget, highlight };
           return [h(Teleport, { key: `${key}`, to: slot.body }, slots.card(card satisfies CardProps))];
         }
         return [

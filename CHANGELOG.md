@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.0
+
+- The page no longer scrolls for a target in a sticky header or sidebar that is already in view.
+- `scroll: false` keeps the page where it is, and `scrollOffset` sets the space above and below a target. Per step, per tour or for all.
+- `onMissing` tells which target did not appear, also when an `optional` step is left out.
+- A tour can have settings of its own: `tours={{ billing: { steps, outside: "close" } }}`.
+- `resume={false}` remembers the open step, but waits for the user to go on with it.
+- `closable: false` works on a single step.
+- `isFirst` and `isLast` for cards of your own and from `useTour()`.
+- The dark theme also follows MUI, Mantine and Bootstrap.
+- `--fs-font` sets the font.
+
 ## 0.10.0
 
 - Svelte: `followspot/svelte` has a tour that is also a store. Text or components for the title, the content and the whole card.

@@ -27,10 +27,10 @@ const tours = {
     <Menu />
     <output id="result">{{ result }}</output>
     <RouterView />
-    <template v-if="ownCard" #card="{ step, next, skip }">
+    <template v-if="ownCard" #card="{ step, isLast, next, skip }">
       <div style="padding: 20px">
         <h3>{{ step.title }}</h3>
-        <button @click="skip">Enough</button> <button @click="next">Go on</button>
+        <button @click="skip">Enough</button> <button @click="next">{{ isLast ? "Finish" : "Go on" }}</button>
       </div>
     </template>
   </TourProvider>

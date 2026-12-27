@@ -13,7 +13,7 @@ const tours: Record<string, TourStep[]> = {
 };
 
 /** A card of your own. State and context work inside it like anywhere else. */
-function Card({ step, index, total, next, prev, skip }: CardProps) {
+function Card({ step, index, total, isFirst, isLast, next, prev, skip }: CardProps) {
   const [liked, setLiked] = useState(false);
   return (
     <div className="my-card" style={{ padding: 20 }}>
@@ -21,8 +21,8 @@ function Card({ step, index, total, next, prev, skip }: CardProps) {
       <h3 style={{ margin: "4px 0" }}>{step.title}</h3>
       <p>{step.content}</p>
       <button onClick={() => setLiked(true)}>{liked ? "Thanks!" : "Helpful?"}</button>{" "}
-      {index > 0 && <button onClick={prev}>Back</button>}{" "}
-      <button onClick={next}>{index + 1 === total ? "Finish" : "Continue"}</button>{" "}
+      {!isFirst && <button onClick={prev}>Back</button>}{" "}
+      <button onClick={next}>{isLast ? "Finish" : "Continue"}</button>{" "}
       <button onClick={skip}>Skip</button>
     </div>
   );

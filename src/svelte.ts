@@ -2,7 +2,7 @@ import { mount, unmount, type Component } from "svelte";
 import { live } from "./live.ts";
 import { createTour as createCore, type Anchor, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
-export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourState } from "./tour.ts";
+export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourSetup, TourState } from "./tour.ts";
 
 export interface TourStep extends Anchor {
   title: string | Component;
@@ -15,6 +15,8 @@ export interface CardProps {
   tour: SvelteTour;
   index: number;
   total: number;
+  isFirst: boolean;
+  isLast: boolean;
 }
 
 export interface SvelteTourOptions extends Omit<TourOptions<TourStep>, "custom" | "render"> {
@@ -32,7 +34,7 @@ export interface SvelteTour extends Omit<Tour<TourStep>, "start"> {
 export function createTour(options: SvelteTourOptions): SvelteTour {
   const readers = new Set<(state: TourState) => void>();
 
-  function render({ title, body }: Slot, index: number, name: string) {
+  function render({ title, body }: Slot, index: number, name: string, place: Pick<TourState, "isFirst" | "isLast">) {
     const steps = engine.tours[name] ?? [];
     const step = steps[index]!;
     const mounted: Record<string, unknown>[] = [];
@@ -40,7 +42,7 @@ export function createTour(options: SvelteTourOptions): SvelteTour {
       if (typeof part === "string") target.textContent = part;
       else mounted.push(mount(part, { target }));
     };
-    if (options.card) mounted.push(mount(options.card, { target: body, props: { step, tour, index, total: steps.length } }));
+    if (options.card) mounted.push(mount(options.card, { target: body, props: { step, tour, index, total: steps.length, ...place } }));
     else {
       if (title) fill(title, step.title);
       fill(body, step.content);

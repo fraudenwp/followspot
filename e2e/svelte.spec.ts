@@ -33,6 +33,7 @@ test("a component replaces the whole card in Svelte, and the devtools find the t
   await expect(page.locator(".fs-next")).toHaveCount(0);
   await page.getByRole("button", { name: "Go on" }).click();
   await expect(page.locator(".fs-card p").last()).toHaveText("2 / 2");
+  await expect(page.getByRole("button", { name: "Finish" })).toBeVisible();
   await page.getByRole("button", { name: "Enough" }).last().click();
   await expect(page.locator("#result")).toHaveText("skip");
   await page.goto(`${URL}/?devtools`);

@@ -39,6 +39,7 @@ test("a card slot replaces the whole card in Vue", async ({ page }) => {
   await page.locator("#ask").click();
   await expect(page.locator(".fs-card h3")).toHaveText("Just the inbox");
   await expect(page.locator(".fs-next")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Finish" })).toBeVisible();
   await page.getByRole("button", { name: "Enough" }).click();
   await expect(page.locator("#result")).toHaveText("custom skip");
   await expect(page.locator("#ask")).toHaveText("Short tour (skip)");

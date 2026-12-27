@@ -1,9 +1,9 @@
 <script>
-  let { step, tour, index, total } = $props();
+  let { step, tour, index, total, isLast } = $props();
 </script>
 
 <div style="padding: 20px">
   <h3>{step.title}</h3>
   <p>{index + 1} / {total}</p>
-  <button onclick={tour.next}>Go on</button> <button onclick={tour.skip}>Enough</button>
+  <button onclick={tour.next}>{isLast ? "Finish" : "Go on"}</button> <button onclick={tour.skip}>Enough</button>
 </div>

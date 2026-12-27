@@ -6,9 +6,9 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { live } from "./live.ts";
-import { createTour, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
+import { createTour, listOf, type Anchor, type EndReason, type Labels, type Slot, type Tour, type TourOptions, type TourState } from "./tour.ts";
 
-export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target } from "./tour.ts";
+export type { Align, Choice, EndReason, Labels, Motion, Progress, Side, Store, Target, TourSetup } from "./tour.ts";
 
 export interface TourStep extends Anchor {
   title: ReactNode;
@@ -22,6 +22,10 @@ export interface TourControls {
   /** Index of the step in the card, -1 while nothing is shown. */
   index: number;
   total: number;
+  /** No step comes before the open one. */
+  isFirst: boolean;
+  /** The tour ends after the open step. False if its `next` is a function, since that is only asked on the way out. */
+  isLast: boolean;
   /** How the tour ended, undefined if it did not run yet. Stays "done" once it was finished. */
   seen: EndReason | undefined;
   /** Pass the trigger, or use it directly as `onClick={start}`, to open the tour from that element. */
@@ -45,8 +49,8 @@ export interface CardProps extends TourControls {
 }
 
 type Passed =
-  | "steps" | "tours" | "hints" | "remember" | "navigate" | "basePath" | "wait" | "onEnd" | "onStepChange" | "speed"
-  | "closable" | "outside" | "progress" | "keyboard" | "padding" | "radius" | "width" | "motion"
+  | "steps" | "tours" | "hints" | "remember" | "resume" | "navigate" | "basePath" | "wait" | "onEnd" | "onStepChange" | "onMissing" | "speed"
+  | "closable" | "outside" | "progress" | "keyboard" | "padding" | "radius" | "width" | "scroll" | "scrollOffset" | "motion"
   | "effect" | "celebrate" | "autoPlay";
 
 export interface TourProviderProps extends Pick<TourOptions<TourStep>, Passed> {
@@ -72,6 +76,8 @@ function useControls({ engine, state, stepsOf }: Shared, name?: string): TourCon
   const mine = tour === state.tour;
   const active = mine && state.active;
   const index = mine ? state.index : -1;
+  const isFirst = mine && state.isFirst;
+  const isLast = mine && state.isLast;
   const total = stepsOf(tour).length;
   const seen = state.seen[tour];
   const start = useCallback<TourControls["start"]>(
@@ -81,8 +87,8 @@ function useControls({ engine, state, stepsOf }: Shared, name?: string): TourCon
   const forget = useCallback(() => engine.forget(tour), [engine, tour]);
   return useMemo(() => {
     const { next, prev, goTo, skip, end, highlight } = engine;
-    return { active, tour, index, total, seen, start, next, prev, goTo, skip, end, forget, highlight };
-  }, [engine, active, tour, index, total, seen, start, forget]);
+    return { active, tour, index, total, isFirst, isLast, seen, start, next, prev, goTo, skip, end, forget, highlight };
+  }, [engine, active, tour, index, total, isFirst, isLast, seen, start, forget]);
 }
 
 /** Without a name the controls follow whichever tour runs, and `start` opens the first one. */
@@ -125,7 +131,7 @@ export function TourChecklist({ items, title, className }: TourChecklistProps) {
       <ul>
         {items.map((item) => (
           <li key={item.tour}>
-            <button type="button" className={isDone(item) ? "done" : undefined} onClick={(e) => engine.start(e.currentTarget, 0, item.tour)}>
+            <button type="button" className={isDone(item) ? "done" : undefined} onClick={(e) => engine.start(e.currentTarget, undefined, item.tour)}>
               <svg viewBox="0 0 22 22" role="img" aria-label={isDone(item) ? (labels?.ticked ?? "Done:") : (labels?.open ?? "To do:")}>
                 <circle cx="11" cy="11" r="9" /><path d="M6.8 11.4l2.9 2.9 5.6-6.2" />
               </svg>
@@ -146,7 +152,7 @@ export function TourProvider(props: TourProviderProps) {
   });
 
   // More than one while old content is still fading out.
-  const [slots, setSlots] = useState<{ key: number; tour: string; index: number; slot: Slot }[]>([]);
+  const [slots, setSlots] = useState<{ key: number; tour: string; index: number; slot: Slot; place: Pick<TourState, "isFirst" | "isLast"> }[]>([]);
   const keys = useRef(0);
 
   const [engine] = useState(() =>
@@ -155,6 +161,7 @@ export function TourProvider(props: TourProviderProps) {
       get tours() { return latest.current.tours; },
       get hints() { return latest.current.hints; },
       get remember() { return latest.current.remember; },
+      get resume() { return latest.current.resume; },
       get basePath() { return latest.current.basePath; },
       get wait() { return latest.current.wait; },
       get labels() { return latest.current.labels; },
@@ -167,16 +174,19 @@ export function TourProvider(props: TourProviderProps) {
       get padding() { return latest.current.padding; },
       get radius() { return latest.current.radius; },
       get width() { return latest.current.width; },
+      get scroll() { return latest.current.scroll; },
+      get scrollOffset() { return latest.current.scrollOffset; },
       get motion() { return latest.current.motion; },
       get effect() { return latest.current.effect; },
       get autoPlay() { return latest.current.autoPlay; },
       get celebrate() { return latest.current.celebrate; },
       onStepChange: (change) => latest.current.onStepChange?.(change),
       onEnd: (result) => latest.current.onEnd?.(result),
+      onMissing: (miss) => latest.current.onMissing?.(miss),
       onChange: (next) => setState(next),
-      render(slot, index, tour) {
+      render(slot, index, tour, place) {
         const key = keys.current++;
-        setSlots((all) => [...all, { key, tour, index, slot }]);
+        setSlots((all) => [...all, { key, tour, index, slot, place }]);
         return () => setSlots((all) => all.filter((s) => s.key !== key));
       },
     }),
@@ -210,7 +220,7 @@ export function TourProvider(props: TourProviderProps) {
   }, [engine, hinted, memory]);
 
   const shared = useMemo<Shared>(
-    () => ({ engine, state, labels, stepsOf: (tour) => (tour === "default" && steps) || tours?.[tour] || (hints?.[tour] ? [hints[tour]] : (engine.tours[tour] ?? [])) }),
+    () => ({ engine, state, labels, stepsOf: (tour) => (tour === "default" && steps) || listOf(tours?.[tour]) || (hints?.[tour] ? [hints[tour]] : (engine.tours[tour] ?? [])) }),
     [engine, state, labels, steps, tours, hints],
   );
   const controls = useControls(shared);
@@ -218,10 +228,10 @@ export function TourProvider(props: TourProviderProps) {
   return (
     <TourContext.Provider value={shared}>
       {children}
-      {slots.map(({ key, tour, index, slot }) => {
+      {slots.map(({ key, tour, index, slot, place }) => {
         const step = shared.stepsOf(tour)[index];
         if (!step) return null;
-        if (Card) return createPortal(<Card {...controls} index={index} step={step} />, slot.body, `${key}`);
+        if (Card) return createPortal(<Card {...controls} {...place} index={index} step={step} />, slot.body, `${key}`);
         return [
           slot.title && createPortal(step.title, slot.title, `${key}t`),
           createPortal(step.content, slot.body, `${key}b`),

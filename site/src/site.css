@@ -2,8 +2,8 @@
   --ink: #1a1250; --soft: #5b5685; --bg: #e4e5f4; --panel: #fbfbff; --line: #cfd0e8;
   --fs-dim: var(--gel-dim); --fs-accent: var(--gel); --fs-on-accent: var(--gel-ink);
   --fs-text: var(--ink); --fs-muted: var(--soft); --fs-radius: 20px;
+  --fs-font: "Archivo Variable", system-ui, sans-serif;
 }
-.fs-root, .fs-list { font-family: "Archivo Variable", system-ui, sans-serif; }
 * { box-sizing: border-box; }
 body { margin: 0; background: var(--bg); color: var(--ink); font: 17px/1.55 "Archivo Variable", system-ui, sans-serif; }
 #root { max-width: 1240px; margin: 0 auto; padding: 0 clamp(18px, 4vw, 48px); }

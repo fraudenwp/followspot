@@ -6,11 +6,12 @@
   --fs-accent: #14161c;
   --fs-on-accent: #fff;
   --fs-radius: 18px;
+  --fs-font: system-ui, sans-serif;
   --fs-edge: rgb(0 0 0 / 0.05);
   --fs-beam: rgb(255 255 255 / 0.36);
 }
-/* Follows the usual ways to mark a dark page. data-fs-theme works too, on any element, and "auto" asks the system. */
-:where(.dark, [data-theme="dark"], [data-fs-theme="dark"]) {
+/* Follows the usual ways to mark a dark page, MUI, Mantine and Bootstrap included. data-fs-theme works too, on any element, and "auto" asks the system. */
+:where(.dark, [data-theme="dark"], [data-mui-color-scheme="dark"], [data-mantine-color-scheme="dark"], [data-bs-theme="dark"], [data-fs-theme="dark"]) {
   --fs-dim: rgb(0 0 0 / 0.72);
   --fs-bg: #1e2027;
   --fs-text: #f2f3f7;
@@ -33,7 +34,7 @@
 .fs-root {
   position: fixed; inset: 0; width: auto; height: auto; margin: 0; padding: 0; border: 0;
   max-width: none; max-height: none; overflow: hidden; background: none; pointer-events: none;
-  font: 15px/1.5 system-ui, sans-serif; color: var(--fs-text);
+  font: 15px/1.5 var(--fs-font); color: var(--fs-text);
 }
 .fs-root *, .fs-root { box-sizing: border-box; }
 .fs-dim { position: absolute; inset: 0; width: 100%; height: 100%; }
@@ -44,7 +45,7 @@
 }
 .fs-rays { mix-blend-mode: screen; mask-image: linear-gradient(#000, rgb(0 0 0 / 0.45)); }
 .fs-rays, .fs-rays b, .fs-rays i { position: absolute; inset: 0; }
-.fs-rays b[hidden] { display: none; }
+.fs-rays[hidden], .fs-rays b[hidden] { display: none; }
 .fs-pulse .fs-ring { contain: layout style; }
 .fs-pulse .fs-ring::before, .fs-pulse .fs-ring::after {
   content: ""; position: absolute; inset: 0; border-radius: inherit; border: 2px solid rgb(255 255 255 / 0.75); animation: fs-ring 2.4s ease-out infinite;
@@ -119,7 +120,7 @@
 .fs-hint.off::after { scale: 0; }
 .fs-hint:focus-visible { outline: 2px solid #3b7cff; border-radius: 50%; }
 @keyframes fs-pulse { from { transform: scale(1); opacity: 0.55; } 70%, to { transform: scale(2.9); opacity: 0; } }
-.fs-list { background: var(--fs-bg); color: var(--fs-text); border-radius: var(--fs-radius); padding: 18px; font: 15px/1.45 system-ui, sans-serif; }
+.fs-list { background: var(--fs-bg); color: var(--fs-text); border-radius: var(--fs-radius); padding: 18px; font: 15px/1.45 var(--fs-font); }
 .fs-list header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 0 6px; font-weight: 640; }
 .fs-list header small { font-size: 13px; font-weight: 400; color: var(--fs-muted); font-variant-numeric: tabular-nums; }
 .fs-bar { height: 5px; margin: 12px 6px 8px; border-radius: 3px; overflow: hidden; background: color-mix(in srgb, var(--fs-text) 10%, transparent); }

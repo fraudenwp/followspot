@@ -76,10 +76,10 @@ const { start, active } = useTour();
 
 What differs from React:
 
-- `active`, `index`, `total`, `tour` and `seen` are refs.
+- `active`, `index`, `total`, `isFirst`, `isLast`, `tour` and `seen` are refs.
 - `title` and `content` are text or a render function: `content: () => h("b", "Monday")`.
 - For a card of your own use the `card` slot: `<template #card="{ step, next, prev }">`.
-- `onEnd` and `onStepChange` are also available as `@end` and `@step-change`.
+- `onEnd`, `onStepChange` and `onMissing` are also available as `@end`, `@step-change` and `@missing`.
 
 There is a working app in [examples/vue](https://github.com/fraudenwp/followspot/tree/main/examples/vue).
 
@@ -117,11 +117,11 @@ export const tour = createTour({
 
 `createTour` takes the [provider props](#provider-props) as options, except `autoStart`, which is a method here. What differs from React:
 
-- The tour is also a store: `$tour.active`, `$tour.index`, `$tour.tour` and `$tour.seen`.
+- The tour is also a store: `$tour.active`, `$tour.index`, `$tour.tour`, `$tour.isFirst`, `$tour.isLast` and `$tour.seen`.
 - `title` and `content` are text or a component. Components do not get props or context.
-- `card` is a component that gets `step`, `tour`, `index` and `total`.
+- `card` is a component that gets `step`, `tour`, `index`, `total`, `isFirst` and `isLast`.
 - In `onMount` call `tour.resume()` to go on after a reload, `tour.autoStart()` to do that and start new users as well, and `tour.showHints()` for the dots.
-- To start a named tour: `tour.start(event, 0, "billing")`.
+- To start a named tour: `tour.start(event, undefined, "billing")`.
 - There is no checklist. `$tour.seen.billing === "done"` tells you what to tick.
 
 In SvelteKit put the `onMount` in the root layout and pass `navigate: goto`. There is a working app in [examples/svelte](https://github.com/fraudenwp/followspot/tree/main/examples/svelte).
@@ -170,6 +170,12 @@ const steps = [
 
 `before` may return a promise, and the light stays put until it resolves. `after` runs whenever the step is left: forwards, backwards or because the tour closed.
 
+A step whose target is gone is easy to overlook, so let the provider tell you:
+
+```tsx
+<TourProvider steps={steps} onMissing={({ tour, index, target }) => report(`${tour} ${index}: ${target}`)}>
+```
+
 ## Different paths
 
 Ask a question, and go on with the steps that fit the answer.
@@ -211,6 +217,21 @@ const { start, seen } = useTour("billing");
 
 If another tour is open, the light travels straight on to the new one.
 
+A tour can have settings of its own. They win over the ones on the provider.
+
+```tsx
+const tours = {
+  welcome: [{ target: "#create", title: "Start here", content: "Add your first shipment." }],
+  billing: {
+    steps: [{ target: "#invoices", title: "Invoices", content: "One per month." }],
+    outside: "close",
+    padding: 2,
+  },
+};
+```
+
+This works for `closable`, `outside`, `keyboard`, `progress`, `padding`, `radius`, `width`, `wait`, `scroll`, `scrollOffset`, `motion`, `effect`, `autoPlay` and `celebrate`.
+
 ## Showing a tour once
 
 With `remember`, a finished or skipped tour does not start by itself again, and a reload goes on with the step that was open. That includes full page loads, so it also works on sites without client side routing.
@@ -229,6 +250,8 @@ With `remember`, a finished or skipped tour does not start by itself again, and 
 ```
 
 `load` returns what `save` was last given, or nothing for a new user. If it fails, no tour starts by itself and nothing is saved.
+
+With `resume={false}` a tour that was left half way does not open by itself. The step is still remembered, and `start` goes on with it. Closing the tour keeps the step too, while finishing or skipping it begins again from the top.
 
 To show a changed tour to everyone again, give it a new name.
 
@@ -290,9 +313,9 @@ With reduced motion turned on in the system, the light jumps straight to its tar
 
 ## Styling
 
-Override the variables on `:root`: `--fs-dim`, `--fs-bg`, `--fs-text`, `--fs-muted`, `--fs-accent`, `--fs-on-accent`, `--fs-radius`. `--fs-hint-z` is the `z-index` of the dots, 40 by default.
+Override the variables on `:root`: `--fs-dim`, `--fs-bg`, `--fs-text`, `--fs-muted`, `--fs-accent`, `--fs-on-accent`, `--fs-radius`, `--fs-font`. `--fs-hint-z` is the `z-index` of the dots, 40 by default.
 
-The dark theme turns on inside `.dark`, `data-theme="dark"` or `data-fs-theme="dark"`. To follow the system instead, put `data-fs-theme="auto"` on `<html>`. Your own variables win over both themes.
+The dark theme turns on inside `.dark`, `data-theme="dark"` or `data-fs-theme="dark"`, and with the dark modes of MUI, Mantine and Bootstrap. To follow the system instead, put `data-fs-theme="auto"` on `<html>`. Your own variables win over both themes.
 
 ## Devtools
 
@@ -326,6 +349,9 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | `interactive` | `false` blocks clicks on the lit element. |
 | `before`, `after` | See [Letting the user do it](#letting-the-user-do-it). |
 | `optional` | Skip the step if its target is missing. |
+| `scroll` | `false` leaves the page where it is, even if the target is out of view. |
+| `scrollOffset` | Space to keep above and below the target when scrolling to it. Default 96. |
+| `closable` | `false` takes away the close button, Skip and Escape while this step is open. |
 | `wait` | Milliseconds to wait for this target. Default 500 for an optional step. |
 
 ## Provider props
@@ -333,14 +359,16 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | Prop | |
 | --- | --- |
 | `steps` | The steps of a single tour. |
-| `tours` | Several tours by name. |
+| `tours` | Several tours by name, as steps or as `{ steps, ...settings }`. |
 | `hints` | Single steps by name, shown as dots. |
 | `autoStart` | `true` for the first tour, or a name. Waits until the user is on the page of the first step. |
 | `remember` | `true`, a storage key, or `{ load, save }`. |
+| `resume` | `false` lets a tour that was left half way wait for `start`. |
 | `navigate` | Called with a step's `route` when it is on another page. |
 | `basePath` | Part of the address that your routes leave out, such as `basePath` in Next.js. |
 | `onEnd` | Gets `{ tour, completed, index, reason }`. The reason is `"done"`, `"skip"`, `"close"`, `"escape"` or `"outside"`. Calling `start` in here moves on to another tour. |
 | `onStepChange` | Gets `{ tour, index, previous }`. |
+| `onMissing` | Gets `{ tour, index, target }` when a target did not appear in time, also for `optional` steps. |
 | `closable` | `false` removes the close button, Skip and Escape. |
 | `outside` | What a click on the dark area does: `"ignore"` (default), `"close"` or `"next"`. |
 | `keyboard` | `false` turns off the arrow keys and Escape. |
@@ -348,10 +376,10 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | `labels` | `{ next, back, done, skip, close, progress, hint, ticked, open }`. `progress` is a function: `(current, total) => string`. The last three are for screen readers. |
 | `motion`, `effect`, `celebrate` | See [Motion and effects](#motion-and-effects). |
 | `autoPlay` | Milliseconds per step. Moves on by itself, waits while the mouse is on the card, and stops for good once the user presses a key or touches the card. The last step stays open. |
-| `padding`, `radius`, `width` | Defaults for every step. |
+| `padding`, `radius`, `width`, `scroll`, `scrollOffset` | Defaults for every step. |
 | `wait` | Milliseconds to wait for a missing target. Default 3000. |
 | `card` | Your own component for the whole card. Gets `step` and everything from `useTour()`. |
 
 ## useTour
 
-`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `forget`, `highlight`, `active`, `tour`, `index`, `total` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
+`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `forget`, `highlight`, `active`, `tour`, `index`, `total`, `isFirst`, `isLast` and `seen`. `start(element, step)` can begin at any step, by index or `id`. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
