@@ -1,6 +1,6 @@
 import { defineConfig, devices } from "@playwright/test";
 
-const phone = ["motion.spec.ts", "features.spec.ts"];
+const phone = ["motion.spec.ts", "features.spec.ts", "tours.spec.ts"];
 
 export default defineConfig({
   testDir: "e2e",

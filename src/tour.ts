@@ -1,4 +1,7 @@
+import { browserStore, type Progress, type Store } from "./progress.ts";
 import { Spring, type SpringConfig } from "./spring.ts";
+
+export type { Progress, Store };
 
 export type Side = "bottom" | "top" | "right" | "left";
 /** Which edges of the card and the light line up. "start" is left or top. */
@@ -40,8 +43,12 @@ export interface Step extends Anchor {
 
 export interface TourState {
   active: boolean;
+  /** Name of the running tour, or of the last one that ran. */
+  tour: string;
   /** Index of the step in the card, -1 while nothing is shown. */
   index: number;
+  /** How each tour ended, by name. Stays "done" once a tour was finished. */
+  seen: Record<string, EndReason>;
 }
 
 /** x and y are the centre, in viewport pixels. */
@@ -50,6 +57,7 @@ type Axis = "x" | "y";
 
 /** One stay at a step, from the request to go there until it is left. */
 interface Visit {
+  tour: string;
   i: number;
   dir: number;
   phase: "route" | "before" | "target";
@@ -68,6 +76,8 @@ const GAP = 16;
 const EDGE = 16;
 const CARD_WIDTH = 328;
 const MAX_DOTS = 8;
+/** Name of the tour given as `steps`. */
+const DEFAULT = "default";
 const FOCUSABLE = "a[href], button, input, select, textarea, summary, [contenteditable], [tabindex]";
 const CARD: SpringConfig = { response: 0.62, bounce: 0.14 };
 const SIZE: SpringConfig = { response: 0.5, bounce: 0.18 };
@@ -95,17 +105,27 @@ export interface Slot {
 }
 
 export interface TourOptions<S extends Anchor = Step> {
-  steps: S[];
+  /** The only tour, or the one that runs when no name is given. Its name is "default". */
+  steps?: S[];
+  /** More tours, by name. */
+  tours?: Record<string, S[]>;
+  /**
+   * Keeps finished tours and the open step across page loads. `true` uses the browser's storage,
+   * a string does the same under that key, and an object brings your own storage.
+   */
+  remember?: boolean | string | Store;
   /** Client side navigation, such as `router.push`. */
   navigate?: (route: string) => void;
+  /** Prefix that the address bar shows but routes leave out, such as Next's `basePath`. */
+  basePath?: string;
   labels?: Labels;
   onChange?: (state: TourState) => void;
   /** Runs each time another step is shown. `previous` is -1 for the first one. */
-  onStepChange?: (change: { index: number; previous: number }) => void;
+  onStepChange?: (change: { tour: string; index: number; previous: number }) => void;
   /** Runs once when the tour closes. `completed` is false if the user left early. */
-  onEnd?: (result: { completed: boolean; index: number; reason: EndReason }) => void;
+  onEnd?: (result: { tour: string; completed: boolean; index: number; reason: EndReason }) => void;
   /** Fills the card. The returned function runs when that content has left. */
-  render?: (slot: Slot, index: number) => () => void;
+  render?: (slot: Slot, index: number, tour: string) => () => void;
   /** Leave out the built-in title, dots and buttons. `render` draws the whole card. */
   custom?: boolean;
   /** Milliseconds to wait for a target that is not on the page yet. Default 3000. */
@@ -127,7 +147,14 @@ export interface TourOptions<S extends Anchor = Step> {
 
 export interface Tour {
   /** Pass the element that opens the tour, so the light can grow out of it and return to it. */
-  start(from?: Element | null, index?: number): void;
+  start(from?: Element | null, index?: number, tour?: string): void;
+  /** Starts a tour unless it was seen before. Waits until the user is on the page of its first step. */
+  autoStart(tour?: string): void;
+  /** Goes on with the step that was open when the page was left. Needs `remember`. */
+  resume(): void;
+  /** Makes one tour, or all of them, count as not seen. */
+  forget(tour?: string): void;
+  readonly state: TourState;
   next(): void;
   prev(): void;
   goTo(index: number): void;
@@ -152,8 +179,7 @@ const scrollTo = (s: Element, a: Axis, v: number) => s.scrollTo({ [a === "x" ? "
 
 const path = (url: string) => new URL(url, location.href).pathname.replace(/\/$/, "");
 
-const renderText = (steps: Anchor[]) => (slot: Slot, i: number) => {
-  const step = steps[i] as Step;
+const renderText = (slot: Slot, step: Step) => {
   if (slot.title) slot.title.textContent = step.title;
   slot.body.textContent = step.content;
   return () => {};
@@ -166,6 +192,9 @@ export function createTour<S extends Anchor>(options: TourOptions<S> & Required<
 export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   let speed = options.speed ?? 1;
   const patience = (step?: Anchor) => step?.wait ?? (step?.optional ? 500 : (options.wait ?? 3000));
+  const stepsOf = (tour: string): S[] => (tour === DEFAULT && options.steps) || options.tours?.[tour] || [];
+  const first = () => (options.steps ? DEFAULT : (Object.keys(options.tours ?? {})[0] ?? DEFAULT));
+  const home = (route: string) => path((options.basePath ?? "") + route);
   /** Routes can end up on another path (base path, locale, redirect). Remembers where. */
   const landed = new Map<string, string>();
   // Every light spring holds the distance to the live target, not a screen position.
@@ -179,9 +208,13 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   /** Scrollers whose snapping is off while we move them, with the inline style to put back. */
   const snaps = new Map<Element, string>();
 
+  let name = first();
+  const steps = () => stepsOf(name);
   let index = 0;
   /** Step whose text is in the card, -1 before the first one appears. */
   let showing = -1;
+  /** Another tour took over and the card still shows a step of the old one. */
+  let fresh = false;
   /** The step on its way in, or the current one while its lost target is looked up again. */
   let pending: Visit | null = null;
   let visit: Visit | null = null;
@@ -200,6 +233,47 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   let cardHeight = 0;
   let ui: ReturnType<typeof mount> | null = null;
   let returnFocus: Element | null = null;
+  let progress: Progress = { seen: {} };
+  let store: Store | null = null;
+  let loaded: { key: unknown; done: Promise<boolean> } | null = null;
+  /** Counts up to call off an automatic start that is still waiting. */
+  let turn = 0;
+
+  function state(): TourState {
+    const active = !!ui && !closing && showing >= 0;
+    return { active, tour: name, index: active && !fresh ? showing : -1, seen: progress.seen };
+  }
+  const emit = () => options.onChange?.(state());
+
+  /** Reads what was remembered, once per key. False if that failed or nothing is to be remembered. */
+  function ready(): Promise<boolean> {
+    const { remember } = options;
+    if (!remember) return Promise.resolve(false);
+    const key = typeof remember === "object" ? DEFAULT : remember;
+    if (loaded && loaded.key === key) return loaded.done;
+    if (loaded) progress = { seen: {} };
+    const from = (store = typeof remember === "object" ? remember : browserStore(remember === true ? "followspot" : remember));
+    const load = async () => {
+      try {
+        const got = await from.load();
+        if (store !== from) return false;
+        progress = { seen: { ...got?.seen, ...progress.seen }, at: progress.at ?? got?.at };
+        emit();
+        return true;
+      } catch (e) {
+        console.error(e);
+        return false;
+      }
+    };
+    loaded = { key, done: load() };
+    return loaded.done;
+  }
+
+  function keep(change: Partial<Progress>) {
+    progress = { ...progress, ...change };
+    // After a failed load we do not know what is there, so better not write over it.
+    ready().then((ok) => ok && store?.save(progress)).catch(console.error);
+  }
 
   const cardWidth = () => Math.min(CARD_WIDTH, innerWidth - EDGE * 2);
   const calm = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -343,7 +417,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       right: innerWidth - (box.x + box.w / 2) - w,
       left: box.x - box.w / 2 - w,
     };
-    const step = options.steps[index];
+    const step = steps()[index];
     const order = [spot?.side, step?.side, "bottom", "top", "right", "left"] as const;
     const side = order.find((s) => s && room[s] >= GAP + EDGE);
     if (!side) return { ...mid, y: innerHeight - h / 2 - EDGE };
@@ -438,7 +512,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   function onRoute(route: string | undefined): boolean {
     if (!route || !options.navigate) return true;
     const here = path("");
-    if (here === path(route) || here === landed.get(route)) return true;
+    if (here === home(route) || here === landed.get(route)) return true;
     if (!pending?.from || pending.from === here) return false;
     landed.set(route, here);
     return true;
@@ -450,7 +524,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     v.began = false;
     const undo = () => {
       try {
-        options.steps[v.i]?.after?.();
+        stepsOf(v.tour)[v.i]?.after?.();
       } catch (e) {
         console.error(e);
       }
@@ -462,12 +536,13 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   /** `from` is the path the app itself is already leaving, so `navigate` is not needed. */
   function goTo(i: number, dir = Math.sign(i - index) || 1, from?: string) {
     if (!ui || closing || i < 0) return;
-    if (i >= options.steps.length) return end("done");
-    const step = options.steps[i]!;
+    if (i >= steps().length) return end("done");
+    const step = steps()[i]!;
     if (pending ? pending.i === i : visit?.i === i && (el || !step.target)) return;
     const old = [pending, visit];
-    const next: Visit = { i, dir, phase: "route", until: performance.now() + patience(), from: from ?? path(""), began: false };
+    const next: Visit = { tour: name, i, dir, phase: "route", until: performance.now() + patience(), from: from ?? path(""), began: false };
     pending = next;
+    keep({ at: { tour: name, index: i } });
     old.forEach(leave);
     if (pending !== next) return;
     if (from === undefined && !onRoute(step.route)) options.navigate!(step.route!);
@@ -478,7 +553,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   /** Takes the pending step as far as it can go right now: route, then `before`, then target. */
   function advance() {
     const p = pending;
-    const step = p && options.steps[p.i];
+    const step = p && steps()[p.i];
     if (!p || !step || p.phase === "before") return;
     if (p.phase === "route") {
       if (!onRoute(step.route)) return performance.now() > p.until ? giveUp(p, step) : undefined;
@@ -516,8 +591,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
 
   function settle(p: Visit, node: Element | null) {
     const { i } = p;
-    const step = options.steps[i]!;
-    const previous = showing;
+    const step = steps()[i]!;
+    const previous = fresh ? -1 : showing;
     const dir = Math.sign(i - index);
     // Focus on a target that is no longer lit would be stuck behind the dark. Safari
     // does not focus a clicked button at all, which leaves it on the body.
@@ -534,7 +609,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     }
     spot = spot && { ...spot, side: null };
     anchor(node, step);
-    if (showing !== i) cardHeight = ui!.show(i, dir);
+    const changed = fresh || showing !== i;
+    if (changed) cardHeight = ui!.show(i, dir);
     ui!.arm(step.interactive === false, !!(node && step.advanceOn));
     hook(p, node, step.advanceOn);
     if (showing < 0) {
@@ -542,11 +618,12 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       Object.assign(card.h, { value: cardHeight, velocity: 0 });
     }
     if (showing < 0 || stranded) ui!.focus();
-    if (showing !== i) {
-      showing = i;
-      options.onChange?.({ active: true, index: i });
-      options.onStepChange?.({ index: i, previous });
-    }
+    if (!changed) return;
+    showing = i;
+    fresh = false;
+    keep({ at: { tour: name, index: i, path: path("") } });
+    emit();
+    options.onStepChange?.({ tour: name, index: i, previous });
   }
 
   function hook(p: Visit, node: Element | null, type?: string) {
@@ -555,8 +632,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     if (!node || !type) return;
     const on = (e: Event) => {
       const link = (e.target as Element).closest<HTMLAnchorElement>("a[href]");
-      const route = options.steps[p.i + 1]?.route;
-      const from = link && route && path(link.href) === path(route) ? path("") : undefined;
+      const route = steps()[p.i + 1]?.route;
+      const from = link && route && path(link.href) === home(route) ? path("") : undefined;
       // Give the app's own handlers a chance to run first.
       setTimeout(() => visit === p && index === p.i && goTo(p.i + 1, 1, from));
     };
@@ -565,20 +642,32 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     unhook = () => node.removeEventListener(type, on, true);
   }
 
-  function start(from: Element | null = null, at = 0) {
-    if (!options.steps.length) return;
-    const first = clamp(at, 0, options.steps.length - 1);
+  function start(from: Element | null = null, at = 0, tour = first()) {
+    const { length } = stepsOf(tour);
+    if (!length) return console.warn(`[followspot] There is no tour "${tour}", or it has no steps.`);
+    turn++;
+    const to = clamp(at, 0, length - 1);
     if (ui) {
+      if (tour !== name) {
+        // The light goes straight on to the other tour.
+        if (!closing) finish("close");
+        name = tour;
+        index = to - 1;
+        fresh = true;
+      }
+      if (from) origin = from;
       const revived = closing;
       closing = false;
-      goTo(first);
+      goTo(to);
       if (showing >= 0) ui.focus();
-      if (revived) options.onChange?.({ active: true, index: showing });
+      if (revived) emit();
       return;
     }
+    name = tour;
+    fresh = false;
     origin = from;
     closing = false;
-    index = first;
+    index = to;
     showing = -1;
     // Safari does not focus a button on click, so prefer the trigger itself.
     returnFocus = from ?? document.activeElement;
@@ -594,7 +683,33 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     for (const s of [dim, shown]) Object.assign(s, { value: 0, velocity: 0 });
     last = performance.now();
     raf = requestAnimationFrame(frame);
-    goTo(first);
+    goTo(to);
+  }
+
+  async function auto(tour?: string) {
+    const mine = ++turn;
+    const ok = await ready();
+    // If the store is down, stay quiet instead of showing everyone the tour again.
+    if (options.remember && !ok) return;
+    const goal: Progress["at"] =
+      (options.remember && progress.at) || (tour !== undefined && !progress.seen[tour] ? { tour, index: 0 } : undefined);
+    if (!goal) return;
+    while (mine === turn && !ui) {
+      if (isHere(stepsOf(goal.tour)[goal.index]?.route, goal === progress.at ? goal : undefined)) return start(null, goal.index, goal.tour);
+      await new Promise((r) => setTimeout(r, 300));
+    }
+  }
+
+  /**
+   * Whether the user is on the step's page. After a reload a redirect can have changed the path, so then
+   * the page the step was last shown on counts too, or before that one that ends in the route.
+   */
+  function isHere(route: string | undefined, at?: Progress["at"]): boolean {
+    const here = path("");
+    if (!route || here === home(route) || here === landed.get(route)) return true;
+    if (!at || (at.path ? here !== at.path : !path(route) || !here.endsWith(path(route)))) return false;
+    landed.set(route, here);
+    return true;
   }
 
   /** Lets go of the current step and of one on its way in. */
@@ -606,17 +721,25 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     old.forEach(leave);
   }
 
+  /** Writes the tour off as ended. The light is still on. */
+  function finish(reason: EndReason) {
+    const index = fresh ? -1 : showing;
+    abandon();
+    // Finished once is finished, even if a second run is cut short.
+    keep({ seen: { ...progress.seen, [name]: progress.seen[name] === "done" ? "done" : reason }, at: undefined });
+    // A tour whose steps were all skipped showed nothing, so it was not completed.
+    options.onEnd?.({ tour: name, completed: reason === "done" && index >= 0, index, reason });
+  }
+
   function end(reason: EndReason = "close") {
     if (!ui || closing) return;
     stopScrolling();
     closing = true;
-    abandon();
     const b = origin?.isConnected ? origin.getBoundingClientRect() : null;
     if (b && b.bottom > 0 && b.top < innerHeight) anchor(origin);
     if (returnFocus instanceof HTMLElement) returnFocus.focus({ preventScroll: true });
-    options.onChange?.({ active: false, index: -1 });
-    // A tour whose steps were all skipped showed nothing, so it was not completed.
-    options.onEnd?.({ completed: reason === "done" && showing >= 0, index: showing, reason });
+    finish(reason);
+    emit();
   }
 
   function teardown() {
@@ -628,16 +751,21 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     closing = false;
   }
 
+  function destroy() {
+    const { active } = state();
+    turn++;
+    teardown();
+    if (active) emit();
+  }
+
   function mount() {
     const root = document.createElement("div");
     root.className = "fs-root";
     root.popover = "manual"; // The top layer beats every z-index in the host app.
     const closable = options.closable !== false;
-    const total = options.steps.length;
-    const dots = (options.progress ?? (total > MAX_DOTS ? "text" : "dots")) === "dots";
     const footer = options.custom
       ? ""
-      : `<div class="fs-foot">${dots ? `<div class="fs-dots" aria-hidden="true">${"<i></i>".repeat(total)}</div>` : `<div class="fs-count"></div>`}
+      : `<div class="fs-foot"><div class="fs-count"></div>
           <button type="button" class="fs-back"></button><button type="button" class="fs-next"></button></div>
         ${closable ? `<button type="button" class="fs-close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>` : ""}`;
     root.innerHTML = `<svg class="fs-dim" aria-hidden="true"><path fill-rule="evenodd"/></svg><div class="fs-ring"></div>
@@ -691,7 +819,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
 
     /** Tab goes round the card and the lit element. Whatever is behind the dark is out of reach. */
     function keepFocus(e: KeyboardEvent) {
-      const lit = el && visit && options.steps[visit.i]?.interactive !== false ? [el] : [];
+      const lit = el && visit && steps()[visit.i]?.interactive !== false ? [el] : [];
       const active = document.activeElement;
       // The app may have opened something of its own, such as a dialog. Leave that alone.
       if (active && active !== document.body && ![cardEl, ...lit].some((n) => n.contains(active))) return;
@@ -769,7 +897,9 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
         const parts = title ? [title, body] : [body];
         pane.append(...parts);
         panes.append(pane);
-        clear = (options.render ?? renderText(options.steps))({ title, body }, i);
+        clear = options.render
+          ? options.render({ title, body }, i, name)
+          : renderText({ title, body }, steps()[i] as Anchor as Step);
         grown.observe(pane);
         parts.forEach((node, n) => {
           const delay = 50 + n * 55;
@@ -779,14 +909,23 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
         if (title) {
           cardEl.setAttribute("aria-labelledby", "fs-title");
           cardEl.setAttribute("aria-describedby", "fs-body");
-        } else cardEl.setAttribute("aria-label", `${i + 1} / ${options.steps.length}`);
-        root.querySelectorAll(".fs-dots i").forEach((d, n) => d.classList.toggle("on", n === i));
+        } else cardEl.setAttribute("aria-label", `${i + 1} / ${steps().length}`);
         const { labels } = options;
-        if (count && options.progress !== "none") count.textContent = labels?.progress?.(i + 1, total) ?? `${i + 1} of ${total}`;
+        const total = steps().length;
+        if (count) {
+          const mode = options.progress ?? (total < 2 ? "none" : total > MAX_DOTS ? "text" : "dots");
+          const dots = mode === "dots";
+          count.className = dots ? "fs-dots" : "fs-count";
+          count.ariaHidden = `${dots}`;
+          if (dots) {
+            if (count.childElementCount !== total) count.innerHTML = "<i></i>".repeat(total);
+            [...count.children].forEach((d, n) => d.classList.toggle("on", n === i));
+          } else count.textContent = mode === "none" ? "" : (labels?.progress?.(i + 1, total) ?? `${i + 1} of ${total}`);
+        }
         close?.setAttribute("aria-label", labels?.close ?? "Close");
         if (next && back) {
           const skips = i === 0 && closable && total > 1;
-          next.textContent = i === options.steps.length - 1 ? (labels?.done ?? "Done") : (labels?.next ?? "Next");
+          next.textContent = i === total - 1 ? (labels?.done ?? "Done") : (labels?.next ?? "Next");
           back.textContent = skips ? (labels?.skip ?? "Skip") : (labels?.back ?? "Back");
           back.classList.toggle("off", i === 0 && !skips);
           back.disabled = i === 0 && !skips;
@@ -810,7 +949,15 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     goTo: (i: number) => goTo(i),
     skip: () => end("skip"),
     end: () => end(),
-    destroy: teardown,
+    destroy,
+    autoStart: (tour = first()) => void auto(tour),
+    resume: () => void auto(),
+    forget(tour) {
+      const { [tour ?? ""]: _, ...rest } = progress.seen;
+      keep({ seen: tour === undefined ? {} : rest });
+      emit();
+    },
+    get state() { return state(); },
     next: () => goTo(index + 1),
     prev: () => goTo(index - 1),
     get speed() { return speed; },

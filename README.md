@@ -82,6 +82,44 @@ const steps = [
 
 `before` may return a promise, and the light stays put until it resolves. `after` runs whenever the step is left: forwards, backwards or because the tour closed.
 
+## More than one tour
+
+Give them names. `useTour(name)` controls that tour, and `useTour()` follows whichever is running.
+
+```tsx
+const tours = {
+  welcome: [{ target: "#create", title: "Start here", content: "Add your first shipment." }],
+  billing: [{ target: "#invoices", title: "Invoices", content: "One per month." }],
+};
+
+<TourProvider tours={tours} autoStart="welcome" remember>
+
+const { start, seen } = useTour("billing");
+```
+
+If another tour is open, the light travels straight on to the new one.
+
+## Showing a tour once
+
+With `remember`, a finished or skipped tour does not start by itself again, and a reload goes on with the step that was open. That includes full page loads, so it also works on sites without client side routing.
+
+`remember` uses the browser's storage. Pass a string to choose the key, for example one per user. To keep it in your own database, pass an object:
+
+```tsx
+<TourProvider
+  tours={tours}
+  autoStart
+  remember={{
+    load: () => fetch("/api/tours").then((r) => r.json()),
+    save: (progress) => fetch("/api/tours", { method: "PUT", body: JSON.stringify(progress) }),
+  }}
+>
+```
+
+`load` returns what `save` was last given, or nothing for a new user. If it fails, no tour starts by itself and nothing is saved.
+
+To show a changed tour to everyone again, give it a new name.
+
 ## Steps
 
 | Field | |
@@ -95,16 +133,20 @@ const steps = [
 | `interactive` | `false` blocks clicks on the lit element. |
 | `before`, `after` | See above. |
 | `optional` | Skip the step if its target is missing. |
-| `wait` | Milliseconds to wait for this target. |
+| `wait` | Milliseconds to wait for this target. Default 500 for an optional step. |
 
 ## Provider props
 
 | Prop | |
 | --- | --- |
-| `steps` | See above. |
+| `steps` | The steps of a single tour. |
+| `tours` | Several tours by name. |
+| `autoStart` | `true` for the first tour, or a name. Waits until the user is on the page of the first step. |
+| `remember` | `true`, a storage key, or `{ load, save }`. |
 | `navigate` | Called with a step's `route` when it is on another page. |
-| `onEnd` | Gets `{ completed, index, reason }`. The reason is `"done"`, `"skip"`, `"close"`, `"escape"` or `"outside"`. A good place to remember that the user has seen the tour. |
-| `onStepChange` | Gets `{ index, previous }`. |
+| `basePath` | Part of the address that your routes leave out, such as `basePath` in Next.js. |
+| `onEnd` | Gets `{ tour, completed, index, reason }`. The reason is `"done"`, `"skip"`, `"close"`, `"escape"` or `"outside"`. Calling `start` in here moves on to another tour. |
+| `onStepChange` | Gets `{ tour, index, previous }`. |
 | `closable` | `false` removes the close button, Skip and Escape. |
 | `outside` | What a click on the dark area does: `"ignore"` (default), `"close"` or `"next"`. |
 | `keyboard` | `false` turns off the arrow keys and Escape. |
@@ -114,7 +156,7 @@ const steps = [
 | `wait` | Milliseconds to wait for a missing target. Default 3000. |
 | `card` | Your own component for the whole card. Gets `step` and everything from `useTour()`. |
 
-`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `active`, `index` and `total`. `start(element, index)` can begin at any step.
+`useTour()` returns `start`, `next`, `prev`, `goTo`, `skip`, `end`, `forget`, `active`, `tour`, `index`, `total` and `seen`. `start(element, index)` can begin at any step. `seen` is how the tour ended, and stays `"done"` once it was finished. `forget` clears it.
 
 ## Styling
 
@@ -122,7 +164,7 @@ Override the variables on `.fs-root`: `--fs-dim`, `--fs-bg`, `--fs-text`, `--fs-
 
 ## Without React
 
-`followspot/core` exports `createTour({ steps })` with the same options and plain text content.
+`followspot/core` exports `createTour({ steps })` with the same options and plain text content. Call `tour.autoStart()` or `tour.resume()` when the page loads.
 
 ## Development
 

@@ -4,10 +4,13 @@ import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { BrowserRouter, Route, Routes, useNavigate } from "react-router";
 
-const steps: TourStep[] = [
-  { route: "/", target: "#inbox", title: "Inbox", content: "Messages from every channel." },
-  { route: "/settings", target: "#hours", title: "Working hours", content: "Replies wait until you are back." },
-];
+const tours: Record<string, TourStep[]> = {
+  welcome: [
+    { route: "/", target: "#inbox", title: "Inbox", content: "Messages from every channel." },
+    { route: "/settings", target: "#hours", title: "Working hours", content: "Replies wait until you are back." },
+  ],
+  inbox: [{ route: "/", target: "#inbox", title: "Just the inbox", content: "A second, shorter tour." }],
+};
 
 /** A card of your own. State and context work inside it like anywhere else. */
 function Card({ step, index, total, next, prev, skip }: CardProps) {
@@ -30,12 +33,17 @@ function Start() {
   return <button id="start" onClick={start}>{active ? "Tour running" : "Take the tour"}</button>;
 }
 
+function Short() {
+  const { start, seen } = useTour("inbox");
+  return <button id="short" onClick={start}>Inbox tour{seen ? ` (${seen})` : ""}</button>;
+}
+
 function App() {
   const navigate = useNavigate();
   const [result, setResult] = useState("");
   return (
-    <TourProvider steps={steps} navigate={navigate} card={Card} onEnd={(r) => setResult(r.completed ? "completed" : "left early")}>
-      <Start /> <output id="result">{result}</output>
+    <TourProvider tours={tours} autoStart="welcome" remember navigate={navigate} card={Card} onEnd={(r) => setResult(r.completed ? "completed" : "left early")}>
+      <Start /> <Short /> <output id="result">{result}</output>
       <Routes>
         <Route path="/" element={<section id="inbox" style={{ width: 300, padding: 24 }}>Inbox</section>} />
         <Route path="/settings" element={<section id="hours" style={{ width: 360, margin: 80, padding: 24 }}>Hours</section>} />

@@ -35,7 +35,7 @@ test("next: follows the user to a slow page and back", async ({ page }) => {
 
 test("vite: custom card keeps React state, routes work and the result is reported", async ({ page }) => {
   await page.goto("http://localhost:5302/");
-  await page.locator("#start").click();
+  // Starts by itself on the first visit.
   await onTarget(page, "#inbox");
   await expect(page.locator("#start")).toHaveText("Tour running");
   await expect(page.locator(".fs-next")).toHaveCount(0);
@@ -53,4 +53,23 @@ test("vite: custom card keeps React state, routes work and the result is reporte
   await expect(page.locator("#result")).toHaveText("completed");
   await expect(page.locator(".fs-root")).toHaveCount(0);
   await expect(page.locator("#start")).toHaveText("Take the tour");
+
+  await page.goto("http://localhost:5302/");
+  await page.waitForTimeout(600);
+  await expect(page.locator(".fs-root")).toHaveCount(0);
+  await page.locator("#start").click();
+  await onTarget(page, "#inbox");
+  await page.getByText("Continue").click();
+  await onTarget(page, "#hours");
+  await page.reload();
+  await onTarget(page, "#hours");
+  await expect(page.getByText("2 of 2")).toBeVisible();
+  await page.getByRole("button", { name: "Skip" }).click();
+  await expect(page.locator("#result")).toHaveText("left early");
+
+  await page.locator("#short").click();
+  await onTarget(page, "#inbox");
+  await expect(page.locator("#start")).toHaveText("Tour running");
+  await page.getByText("Finish").click();
+  await expect(page.locator("#short")).toHaveText("Inbox tour (done)");
 });
