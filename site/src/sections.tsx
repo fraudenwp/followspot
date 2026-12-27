@@ -76,6 +76,12 @@ export function Moves({ look, setLook }: { look: Look; setLook: (look: Look) => 
 }
 
 export function Rehearsal() {
+  const { active, index, next } = useTour("dialog");
+  function openNotes() {
+    document.querySelector<HTMLDialogElement>("#notes")?.showModal();
+    // Opened by hand during the tour counts as Next, or the tour would stay behind the dialog.
+    if (active && index === 0) next();
+  }
   return (
     <section className="rehearsal">
       <TourChecklist
@@ -90,7 +96,7 @@ export function Rehearsal() {
       <div>
         <h2>Let people pick what to learn</h2>
         <p>Name your tours, list them, and each one ticks itself off when it is finished. For the small things there are hints: the dots on this page wait until someone opens them.</p>
-        <button id="open-notes" onClick={() => document.querySelector<HTMLDialogElement>("#notes")?.showModal()}>Open the show notes</button>
+        <button id="open-notes" onClick={openNotes}>Open the show notes</button>
       </div>
       <dialog id="notes">
         <h3>Show notes</h3>

@@ -86,3 +86,29 @@ test("the motion picker on the site works", async ({ page }) => {
   await expect(page.locator(".fs-burst")).toHaveCount(1);
   await expect(page.locator(".fs-burst, .fs-root")).toHaveCount(0);
 });
+
+test("opening the dialog by hand moves the tour on, too", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("http://localhost:5401/");
+  await page.getByRole("button", { name: "Take the tour into a dialog" }).click();
+  await expect(page.locator("#fs-title")).toHaveText("This opens a dialog");
+  await page.locator("#open-notes").click();
+  await expect(page.locator("#fs-title").last()).toHaveText("Still with you");
+  await expect(page.locator("#notes .fs-root")).toBeVisible();
+  // Back closes the dialog, and the same way in still works.
+  await page.locator(".fs-back").click();
+  await expect(page.locator("#notes")).toBeHidden();
+  await expect(page.locator("#fs-title").last()).toHaveText("This opens a dialog");
+  await page.locator("#open-notes").click();
+  await expect(page.locator("#fs-title").last()).toHaveText("Still with you");
+  await page.locator(".fs-next").click();
+  await expect(page.locator("#notes")).toBeHidden();
+  await expect(page.locator(".fs-root")).toHaveCount(0);
+  await expect(page.locator(".fs-list small")).toHaveText("1 of 4");
+  // Without a tour the button just opens the dialog.
+  await page.locator("#open-notes").click();
+  await expect(page.locator("#notes")).toBeVisible();
+  await expect(page.locator(".fs-root")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

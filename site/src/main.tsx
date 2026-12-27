@@ -42,7 +42,7 @@ const tours: Record<string, TourStep[]> = {
     { target: "#effect", title: "And here", content: "Press Done for the confetti." },
   ],
   dialog: [
-    { target: "#open-notes", title: "This opens a dialog", content: "Press Next and the tour opens it for you." },
+    { target: "#open-notes", title: "This opens a dialog", content: "Open it yourself, or press Next and the tour does it for you." },
     {
       target: "#note",
       title: "Still with you",
