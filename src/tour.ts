@@ -1,3 +1,4 @@
+import { createHints } from "./hints.ts";
 import { browserStore, type Progress, type Store } from "./progress.ts";
 import { Spring, type SpringConfig } from "./spring.ts";
 
@@ -14,6 +15,8 @@ export type EndReason = "done" | "skip" | "close" | "escape" | "outside";
 export interface Anchor {
   /** Leave out for a centred card with no light. */
   target?: Target;
+  /** More elements to light in the same step. The light splits to reach them and closes up again after. */
+  also?: Target[];
   side?: Side;
   align?: Align;
   /** Path of the page the target lives on, as the address bar shows it. Needs `navigate`. */
@@ -26,6 +29,8 @@ export interface Anchor {
   interactive?: boolean;
   /** DOM event on the target that moves the tour on, such as "click". Replaces the Next button. */
   advanceOn?: string;
+  /** Shows a pointer that goes to the target and clicks it, again and again. For show only, nothing is pressed. */
+  cursor?: boolean;
   /** Runs before the target is looked up, for example to open a menu. A promise is waited for. */
   before?: () => unknown;
   /** Runs when the step is left in any way, to undo what `before` did. */
@@ -54,6 +59,10 @@ export interface TourState {
 /** x and y are the centre, in viewport pixels. */
 interface Box { x: number; y: number; w: number; h: number; r: number }
 type Axis = "x" | "y";
+type Light = Record<keyof Box, Spring>;
+
+/** An extra light. Without an element of its own it stays inside the main one. */
+interface Beam { target: Target | null; el: Element | null; light: Light; box: Box }
 
 /** One stay at a step, from the request to go there until it is left. */
 interface Visit {
@@ -96,6 +105,11 @@ export interface Labels {
   close?: string;
   /** Text progress. Default "2 of 6". */
   progress?: (current: number, total: number) => string;
+  /** Read out for a hint's dot. The title of the hint by default, if that is plain text. */
+  hint?: string;
+  /** Read out in front of a checklist row. */
+  ticked?: string;
+  open?: string;
 }
 
 /** Empty elements inside the card, to be filled by the renderer. `body` is all of it in custom mode. */
@@ -109,6 +123,8 @@ export interface TourOptions<S extends Anchor = Step> {
   steps?: S[];
   /** More tours, by name. */
   tours?: Record<string, S[]>;
+  /** Single steps, by name, that wait behind a pulsing dot on their target. See `showHints`. */
+  hints?: Record<string, S>;
   /**
    * Keeps finished tours and the open step across page loads. `true` uses the browser's storage,
    * a string does the same under that key, and an object brings your own storage.
@@ -152,6 +168,9 @@ export interface Tour {
   autoStart(tour?: string): void;
   /** Goes on with the step that was open when the page was left. Needs `remember`. */
   resume(): void;
+  /** Puts a dot on the target of every hint that was not seen yet, until `hideHints`. */
+  showHints(): void;
+  hideHints(): void;
   /** Makes one tour, or all of them, count as not seen. */
   forget(tour?: string): void;
   readonly state: TourState;
@@ -166,9 +185,9 @@ export interface Tour {
   speed: number;
 }
 
-const isReady = (node: Element) => node.isConnected && node.getClientRects().length > 0;
+export const isReady = (node: Element) => node.isConnected && node.getClientRects().length > 0;
 /** For a selector, the first visible match, so a hidden mobile or desktop twin does not win. */
-function find(target: Target): Element | null {
+export function find(target: Target): Element | null {
   if (typeof target === "string") return [...document.querySelectorAll(target)].find(isReady) ?? null;
   const node = typeof target === "function" ? target() : "nodeType" in target ? target : target.current;
   return node && isReady(node) ? node : null;
@@ -177,6 +196,15 @@ function find(target: Target): Element | null {
 const offset = (s: Element, a: Axis) => (a === "x" ? s.scrollLeft : s.scrollTop);
 const scrollTo = (s: Element, a: Axis, v: number) => s.scrollTo({ [a === "x" ? "left" : "top"]: v, behavior: "instant" });
 
+const newLight = (): Light => ({ x: new Spring(), y: new Spring(), w: new Spring(), h: new Spring(), r: new Spring() });
+
+function union(boxes: Box[]): Box {
+  const [l, t] = [Math.min(...boxes.map((b) => b.x - b.w / 2)), Math.min(...boxes.map((b) => b.y - b.h / 2))];
+  const [r, b] = [Math.max(...boxes.map((b) => b.x + b.w / 2)), Math.max(...boxes.map((b) => b.y + b.h / 2))];
+  return { x: (l + r) / 2, y: (t + b) / 2, w: r - l, h: b - t, r: 0 };
+}
+
+let ids = 0;
 const path = (url: string) => new URL(url, location.href).pathname.replace(/\/$/, "");
 
 const renderText = (slot: Slot, step: Step) => {
@@ -192,7 +220,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S> & Required<
 export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   let speed = options.speed ?? 1;
   const patience = (step?: Anchor) => step?.wait ?? (step?.optional ? 500 : (options.wait ?? 3000));
-  const stepsOf = (tour: string): S[] => (tour === DEFAULT && options.steps) || options.tours?.[tour] || [];
+  const stepsOf = (tour: string): S[] => (tour === DEFAULT && options.steps) || options.tours?.[tour] || (options.hints?.[tour] ? [options.hints[tour]] : []);
   const first = () => (options.steps ? DEFAULT : (Object.keys(options.tours ?? {})[0] ?? DEFAULT));
   const home = (route: string) => path((options.basePath ?? "") + route);
   /** Routes can end up on another path (base path, locale, redirect). Remembers where. */
@@ -200,7 +228,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   // Every light spring holds the distance to the live target, not a screen position.
   // The light therefore sticks to the target while the page scrolls, and since our own
   // scrolling uses the same spring, both read as one motion.
-  const light = { x: new Spring(), y: new Spring(), w: new Spring(), h: new Spring(), r: new Spring() };
+  const light = newLight();
+  let beams: Beam[] = [];
   const card = { x: new Spring(), y: new Spring(), w: new Spring(), h: new Spring() };
   const dim = new Spring();
   const shown = new Spring();
@@ -238,6 +267,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   let loaded: { key: unknown; done: Promise<boolean> } | null = null;
   /** Counts up to call off an automatic start that is still waiting. */
   let turn = 0;
+  let hints: ReturnType<typeof createHints> | null = null;
 
   function state(): TourState {
     const active = !!ui && !closing && showing >= 0;
@@ -341,7 +371,10 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   }
 
   function planScroll(): number {
-    const box = boxOf(el);
+    const one = boxOf(el);
+    const all = union([one, ...beams.flatMap((b) => (b.el ? [boxOf(b.el)] : []))]);
+    // Bring everything that is lit into view, if there is room for it.
+    const box = all.w <= innerWidth && all.h + 96 * 2 <= innerHeight ? all : one;
     const root = document.scrollingElement;
     let far = 0;
     for (const a of AXES) {
@@ -388,25 +421,83 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   /** Re-anchors the light to another element without moving it or losing its speed. */
   function anchor(next: Element | null, step?: Anchor) {
     const now = currentBox();
+    const also = (next && step?.also) || [];
+    // New lights split off from the main one.
+    while (beams.length < also.length) {
+      const twin = newLight();
+      for (const k of KEYS) Object.assign(twin[k], light[k]);
+      beams.push({ target: null, el: null, light: twin, box: now });
+    }
     const oldSpeed = { x: scrollSpeed("x"), y: scrollSpeed("y") };
     el = next;
     shape = shapeOf(step);
     chain = { x: scrollChain(next, "x"), y: scrollChain(next, "y") };
+    beams.forEach((b, n) => {
+      b.target = also[n] ?? null;
+      b.el = b.target ? find(b.target) : null;
+    });
     const far = closing ? 0 : planScroll();
     const box = boxOf(el);
     for (const k of KEYS) light[k].value += now[k] - box[k];
-    for (const a of AXES) light[a].velocity += oldSpeed[a] - scrollSpeed(a);
+    beams.forEach((b) => aim(b, b.el));
+    for (const l of [light, ...beams.map((b) => b.light)]) {
+      for (const a of AXES) l[a].velocity += oldSpeed[a] - scrollSpeed(a);
+    }
     const travel = Math.max(far, Math.hypot(light.x.value, light.y.value));
     move = { response: 0.5 + Math.min(0.35, travel / 5000), bounce: far ? 0 : 0.14 };
     seen = { box, scroll: scrollSum() };
     absorbCard = true;
     if (calm()) {
-      for (const k of KEYS) Object.assign(light[k], { value: 0, velocity: 0 });
+      for (const l of [light, ...beams.map((b) => b.light)]) for (const k of KEYS) Object.assign(l[k], { value: 0, velocity: 0 });
       for (const a of AXES) for (const s of scrolls[a].values()) s.pos.value = s.to;
     }
   }
 
-  function place(box: Box): { x: number; y: number; side: Side | null } {
+  /** Points a beam at another element without moving it. */
+  function aim(b: Beam, next: Element | null) {
+    b.el = next;
+    const box = boxOf(next ?? el);
+    for (const k of KEYS) b.light[k].value += b.box[k] - box[k];
+    b.box = box;
+  }
+
+  /**
+   * A layout change moves the target without any scrolling: spring over it, don't jump.
+   * Sticky targets move in the content but not on screen, so both have to change.
+   */
+  function absorb(l: Light, from: Box, to: Box, scrolled: Record<Axis, number>) {
+    for (const k of KEYS) {
+      const onScreen = to[k] - from[k];
+      const inContent = k === "x" || k === "y" ? onScreen + scrolled[k] : onScreen;
+      const jump = Math.abs(onScreen) < Math.abs(inContent) ? onScreen : inContent;
+      if (Math.abs(jump) <= 2) continue;
+      l[k].value -= jump;
+      absorbCard = true;
+    }
+  }
+
+  /** Moves a light along and returns what it covers now. */
+  function shine(l: Light, box: Box, dt: number): Box {
+    l.x.step(0, dt, move);
+    l.y.step(0, dt, move);
+    for (const k of ["w", "h", "r"] as const) l[k].step(0, dt, SIZE);
+    const hole = { ...box };
+    for (const k of KEYS) hole[k] += l[k].value;
+    // Fast travel stretches the light along its path, like a real beam being swung.
+    // Only the light's own speed counts, so it stays put when the user scrolls.
+    const vx = calm() ? 0 : l.x.velocity + scrollSpeed("x");
+    const vy = calm() ? 0 : l.y.velocity + scrollSpeed("y");
+    const sx = Math.min(Math.abs(vx) * 0.03, 56);
+    const sy = Math.min(Math.abs(vy) * 0.03, 56);
+    hole.x -= (Math.sign(vx) * sx) / 2;
+    hole.y -= (Math.sign(vy) * sy) / 2;
+    hole.w = Math.max(0, hole.w + sx - sy * 0.12);
+    hole.h = Math.max(0, hole.h + sy - sx * 0.12);
+    hole.r = clamp(hole.r, 0, Math.min(hole.w, hole.h) / 2);
+    return hole;
+  }
+
+  function place(box: Box, fallback = box): { x: number; y: number; side: Side | null } {
     const w = cardWidth();
     const h = cardHeight;
     const mid = { x: innerWidth / 2, y: innerHeight / 2, side: null };
@@ -420,6 +511,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     const step = steps()[index];
     const order = [spot?.side, step?.side, "bottom", "top", "right", "left"] as const;
     const side = order.find((s) => s && room[s] >= GAP + EDGE);
+    if (!side && fallback !== box) return place(fallback);
     if (!side) return { ...mid, y: innerHeight - h / 2 - EDGE };
     const out = { bottom: [0, 1], top: [0, -1], right: [1, 0], left: [-1, 0] }[side] as [number, number];
     const line = { start: -1, center: 0, end: 1 }[step?.align ?? "center"];
@@ -455,44 +547,30 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
 
     const box = currentBox();
     const scroll = scrollSum();
-    if (seen) {
-      // A layout change moves the target without any scrolling: spring over it, don't jump.
-      // Sticky targets move in the content but not on screen, so both have to change.
-      for (const k of KEYS) {
-        const onScreen = box[k] - seen.box[k];
-        const inContent = k === "x" || k === "y" ? onScreen + scroll[k] - seen.scroll[k] : onScreen;
-        const jump = Math.abs(onScreen) < Math.abs(inContent) ? onScreen : inContent;
-        if (Math.abs(jump) > 2) {
-          light[k].value -= jump;
-          absorbCard = true;
-        }
-      }
-    }
+    const scrolled = seen ? { x: scroll.x - seen.scroll.x, y: scroll.y - seen.scroll.y } : { x: 0, y: 0 };
+    if (seen) absorb(light, seen.box, box, scrolled);
     seen = { box, scroll };
 
-    light.x.step(0, dt, move);
-    light.y.step(0, dt, move);
-    for (const k of ["w", "h", "r"] as const) light[k].step(0, dt, SIZE);
     dim.step(closing ? 0 : 1, dt, FADE);
     shown.step(closing || showing < 0 ? 0 : 1, dt, closing ? FADE : SIZE);
 
-    const hole = { ...box };
-    for (const k of KEYS) hole[k] += light[k].value;
-    // Fast travel stretches the light along its path, like a real beam being swung.
-    // Only the light's own speed counts, so it stays put when the user scrolls.
-    const vx = calm() ? 0 : light.x.velocity + scrollSpeed("x");
-    const vy = calm() ? 0 : light.y.velocity + scrollSpeed("y");
-    const sx = Math.min(Math.abs(vx) * 0.03, 56);
-    const sy = Math.min(Math.abs(vy) * 0.03, 56);
-    hole.x -= (Math.sign(vx) * sx) / 2;
-    hole.y -= (Math.sign(vy) * sy) / 2;
-    hole.w = Math.max(0, hole.w + sx - sy * 0.12);
-    hole.h = Math.max(0, hole.h + sy - sx * 0.12);
-    hole.r = clamp(hole.r, 0, Math.min(hole.w, hole.h) / 2);
+    const hole = shine(light, box, dt);
+    // A beam on its way back is done once it sits inside the main light.
+    beams = beams.filter((b) => b.target || KEYS.some((k) => Math.abs(b.light[k].value - light[k].value) > 1));
+    const holes = beams.map((b) => {
+      const node = b.target ? (b.el && isReady(b.el) ? b.el : find(b.target)) : null;
+      if (node !== b.el) aim(b, node);
+      const now = b.el ? boxOf(b.el) : box;
+      absorb(b.light, b.box, now, scrolled);
+      b.box = now;
+      return shine(b.light, now, dt);
+    });
 
     const at = closing
       ? { x: el ? box.x : (spot?.x ?? 0), y: el ? box.y : (spot?.y ?? 0), side: null }
-      : place({ ...box, x: box.x + scrollRest("x"), y: box.y + scrollRest("y") });
+      : place(...([union([box, ...beams.flatMap((b) => (b.el ? [b.box] : []))]), box].map((b) => (
+        { ...b, x: b.x + scrollRest("x"), y: b.y + scrollRest("y") }
+      )) as [Box, Box]));
     if (spot && (absorbCard || at.side !== spot.side)) {
       card.x.value += spot.x - at.x;
       card.y.value += spot.y - at.y;
@@ -505,7 +583,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     card.w.step(cardWidth(), dt, SIZE);
     card.h.step(cardHeight, dt, SIZE);
 
-    ui.draw(hole, dim.value, { x: at.x + card.x.value, y: at.y + card.y.value, w: card.w.value, h: card.h.value }, shown.value);
+    ui.draw(hole, holes, dim.value, { x: at.x + card.x.value, y: at.y + card.y.value, w: card.w.value, h: card.h.value }, shown.value);
     if (closing && dim.value < 0.004 && shown.value < 0.004) teardown();
   }
 
@@ -611,7 +689,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     anchor(node, step);
     const changed = fresh || showing !== i;
     if (changed) cardHeight = ui!.show(i, dir);
-    ui!.arm(step.interactive === false, !!(node && step.advanceOn));
+    ui!.raise(node);
+    ui!.arm(step.interactive === false, !!(node && step.advanceOn), !!(node && step.cursor));
     hook(p, node, step.advanceOn);
     if (showing < 0) {
       Object.assign(card.w, { value: cardWidth(), velocity: 0 });
@@ -678,6 +757,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     shape = shapeOf();
     chain = { x: scrollChain(from, "x"), y: scrollChain(from, "y") };
     seen = null;
+    beams = [];
     const iris = { w: innerWidth * 1.3, h: innerHeight * 1.3, r: 80 };
     for (const k of KEYS) Object.assign(light[k], { value: from || !(k in iris) ? 0 : iris[k as "w"], velocity: 0 });
     for (const s of [dim, shown]) Object.assign(s, { value: 0, velocity: 0 });
@@ -739,6 +819,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     if (b && b.bottom > 0 && b.top < innerHeight) anchor(origin);
     if (returnFocus instanceof HTMLElement) returnFocus.focus({ preventScroll: true });
     finish(reason);
+    if (closing) ui.raise(el);
     emit();
   }
 
@@ -754,6 +835,8 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
   function destroy() {
     const { active } = state();
     turn++;
+    hints?.remove();
+    hints = null;
     teardown();
     if (active) emit();
   }
@@ -771,17 +854,24 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     root.innerHTML = `<svg class="fs-dim" aria-hidden="true"><path fill-rule="evenodd"/></svg><div class="fs-ring"></div>
       <div class="fs-card" role="dialog" tabindex="-1">
         <div class="fs-panes" aria-live="polite"></div>${footer}
-      </div>`;
+      </div>
+      <div class="fs-cursor" aria-hidden="true" hidden><i></i><b><svg viewBox="0 0 24 24"><path d="M2 2l7.2 18.4 2.7-7.6 7.7-2.6z"/></svg></b></div>`;
     document.body.append(root);
     root.showPopover();
     const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
-    const dimEl = root.querySelector("path")!;
+    const dimEl = root.querySelector<SVGPathElement>(".fs-dim path")!;
+    const id = `fs-cut-${ids++}`;
     const [ring, cardEl, panes] = [q(".fs-ring"), q(".fs-card"), q(".fs-panes")];
     const foot = root.querySelector<HTMLElement>(".fs-foot");
     const next = root.querySelector<HTMLButtonElement>(".fs-next");
     const back = root.querySelector<HTMLButtonElement>(".fs-back");
     const close = root.querySelector<HTMLButtonElement>(".fs-close");
     const count = root.querySelector<HTMLElement>(".fs-count");
+    const cursor = q(".fs-cursor");
+    /** Cuts for the extra lights. Each one clips the dark once more, so overlapping lights add up. */
+    const cuts: { clip: SVGElement; path: SVGElement; group: SVGElement; ring: HTMLElement }[] = [];
+    let from = { x: 0, y: 0 };
+    let demo: Animation[] = [];
     /** The step waits for its own event, so nothing else may move on. */
     let gated = false;
     if (next) next.onclick = () => goTo(index + 1);
@@ -819,7 +909,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
 
     /** Tab goes round the card and the lit element. Whatever is behind the dark is out of reach. */
     function keepFocus(e: KeyboardEvent) {
-      const lit = el && visit && steps()[visit.i]?.interactive !== false ? [el] : [];
+      const lit = el && visit && steps()[visit.i]?.interactive !== false ? [el, ...beams.flatMap((b) => b.el ?? [])] : [];
       const active = document.activeElement;
       // The app may have opened something of its own, such as a dialog. Leave that alone.
       if (active && active !== document.body && ![cardEl, ...lit].some((n) => n.contains(active))) return;
@@ -837,6 +927,58 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       a.playbackRate = speed;
       return a;
     };
+
+    /** One round of the pointer: out of the card, over to the target, press. Then again. */
+    const act = () => {
+      if (cursor.hidden) return;
+      const time = { duration: 2800, delay: 250 };
+      const hand = cursor.querySelector("b")!;
+      demo = [
+        play(cursor, [{ opacity: 0 }, { opacity: 1, offset: 0.08 }, { opacity: 1, offset: 0.86 }, { opacity: 0 }], { ...time, fill: "both" }),
+        // Different easing per axis bends the path a little, the way a hand moves.
+        play(hand, [{ transform: `translateX(${from.x}px)`, easing: "cubic-bezier(0.6, 0, 0.2, 1)" }, { transform: "none", offset: 0.46 }, { transform: "none" }], { ...time, fill: "both" }),
+        play(hand.firstElementChild!, [
+          { transform: `translateY(${from.y}px)`, easing: "cubic-bezier(0.3, 0, 0.1, 1)" },
+          { transform: "none", offset: 0.46 }, { transform: "none", offset: 0.52 }, { transform: "scale(0.8)", offset: 0.56 },
+          { transform: "none", offset: 0.63 }, { transform: "none" },
+        ], { ...time, fill: "both" }),
+        play(cursor.querySelector("i")!, [
+          { transform: "scale(0.2)", opacity: 0 }, { transform: "scale(0.2)", opacity: 0, offset: 0.55 },
+          { transform: "scale(0.2)", opacity: 1, offset: 0.56, easing: "ease-out" },
+          { transform: "scale(1)", opacity: 0, offset: 0.8 }, { transform: "scale(1)", opacity: 0 },
+        ], { ...time, fill: "both" }),
+      ];
+      demo[0]!.onfinish = act;
+    };
+
+    const cutOut = (h: Box) => {
+      const { r } = h;
+      const a = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
+      return `M0 0H${innerWidth}V${innerHeight}H0Z M${h.x - h.w / 2 + r} ${h.y - h.h / 2}h${h.w - 2 * r}${a(r, r)}v${h.h - 2 * r}${a(-r, r)}h${2 * r - h.w}${a(-r, -r)}v${2 * r - h.h}${a(r, -r)}z`;
+    };
+    const drawRing = (node: HTMLElement, h: Box, alpha: number) => {
+      node.style.cssText = `opacity:${h.w > 1 ? alpha : 0};width:${h.w}px;height:${h.h}px;border-radius:${h.r}px;transform:translate(${h.x - h.w / 2}px,${h.y - h.h / 2}px)`;
+    };
+    const svg = (tag: string) => document.createElementNS("http://www.w3.org/2000/svg", tag);
+
+    function setCuts(count: number) {
+      while (cuts.length < count) {
+        const cut = { clip: svg("clipPath"), path: svg("path"), group: svg("g"), ring: ring.cloneNode() as HTMLElement };
+        cut.clip.id = `${id}-${cuts.length}`;
+        cut.path.setAttribute("clip-rule", "evenodd");
+        cut.clip.append(cut.path);
+        cut.group.setAttribute("clip-path", `url(#${cut.clip.id})`);
+        dimEl.before(cut.group);
+        cut.group.append(cut.clip, dimEl);
+        cardEl.before(cut.ring);
+        cuts.push(cut);
+      }
+      while (cuts.length > count) {
+        const cut = cuts.pop()!;
+        cut.group.replaceWith(dimEl);
+        cut.ring.remove();
+      }
+    }
 
     const fit = () => {
       const pane = panes.lastElementChild as HTMLElement;
@@ -856,7 +998,12 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
     return {
       focus: () => (next && !next.hidden ? next : cardEl).focus({ preventScroll: true }),
       /** `lock` blocks clicks on the lit element, `gate` leaves moving on to the step's own event. */
-      arm(lock: boolean, gate: boolean) {
+      arm(lock: boolean, gate: boolean, show: boolean) {
+        demo.forEach((a) => a.cancel());
+        demo = [];
+        cursor.hidden = !show;
+        // With reduced motion the pointer just rests on the target.
+        if (show && !calm()) act();
         root.classList.toggle("fs-locked", lock);
         gated = gate;
         if (!next) return;
@@ -864,9 +1011,22 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
         next.hidden = gate;
         if (gate && had) cardEl.focus({ preventScroll: true });
       },
+      /**
+       * Modal dialogs make everything outside them inert, and open popovers close on a click outside.
+       * So for a target in one of those, the tour moves in with it.
+       */
+      raise(node: Element | null) {
+        const host = node?.closest("dialog:modal, [popover]:popover-open") ?? document.body;
+        if (root.parentElement === host && isReady(root)) return;
+        const active = root.contains(document.activeElement) ? (document.activeElement as HTMLElement) : null;
+        host.append(root);
+        if (!root.matches(":popover-open")) root.showPopover();
+        active?.focus({ preventScroll: true });
+      },
       busy: (on: boolean) => (next ?? cardEl).setAttribute("aria-busy", `${on}`),
       remove() {
         abort.abort();
+        demo.forEach((a) => a.cancel());
         grown.disconnect();
         clear();
         for (const done of leaving) done();
@@ -932,12 +1092,19 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
         }
         return fit();
       },
-      draw(h: Box, alpha: number, c: { x: number; y: number; w: number; h: number }, grow: number) {
-        const [l, t, r] = [h.x - h.w / 2, h.y - h.h / 2, h.r];
-        const a = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
+      draw(h: Box, more: Box[], alpha: number, c: { x: number; y: number; w: number; h: number }, grow: number) {
+        // The dialog we moved into may have closed or left the page.
+        if (!isReady(root)) this.raise(el);
         dimEl.style.opacity = `${alpha}`;
-        dimEl.setAttribute("d", `M0 0H${innerWidth}V${innerHeight}H0Z M${l + r} ${t}h${h.w - 2 * r}${a(r, r)}v${h.h - 2 * r}${a(-r, r)}h${2 * r - h.w}${a(-r, -r)}v${2 * r - h.h}${a(r, -r)}z`);
-        ring.style.cssText = `opacity:${h.w > 1 ? alpha : 0};width:${h.w}px;height:${h.h}px;border-radius:${r}px;transform:translate(${l}px,${t}px)`;
+        dimEl.setAttribute("d", cutOut(h));
+        drawRing(ring, h, alpha);
+        if (cuts.length !== more.length) setCuts(more.length);
+        cuts.forEach((cut, n) => {
+          cut.path.setAttribute("d", cutOut(more[n]!));
+          drawRing(cut.ring, more[n]!, alpha);
+        });
+        from = { x: c.x - h.x, y: c.y - h.y };
+        cursor.style.transform = `translate(${h.x}px,${h.y}px)`;
         const scale = calm() ? 1 : 0.5 + 0.5 * grow;
         cardEl.style.cssText = `opacity:${clamp(grow * 1.5 - 0.1, 0, 1)};width:${c.w}px;height:${c.h}px;transform:translate(${c.x - c.w / 2}px,${c.y - c.h / 2}px) scale(${scale})`;
       },
@@ -956,6 +1123,22 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
       const { [tour ?? ""]: _, ...rest } = progress.seen;
       keep({ seen: tour === undefined ? {} : rest });
       emit();
+    },
+    showHints() {
+      hints ??= createHints({
+        all: () => options.hints ?? {},
+        waits: (tour) => !state().active && !progress.seen[tour] && isHere(options.hints?.[tour]?.route),
+        label: (step) => options.labels?.hint ?? (typeof (step as Partial<Step>).title === "string" ? (step as Partial<Step>).title! : "Hint"),
+        busy: () => !!ui,
+        open: (dot, tour) => start(dot, 0, tour),
+      });
+      const mine = hints;
+      // What was seen has to be known first, or old dots would flash up.
+      ready().then((ok) => (ok || !options.remember) && hints === mine && mine.show());
+    },
+    hideHints() {
+      hints?.remove();
+      hints = null;
     },
     get state() { return state(); },
     next: () => goTo(index + 1),

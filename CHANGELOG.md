@@ -1,0 +1,31 @@
+# Changelog
+
+## 0.4.0
+
+- `also` lights several elements in one step. The light splits and joins up again.
+- `cursor` shows a pointer that demonstrates the click.
+- `hints`: pulsing dots that open a single card.
+- `TourChecklist`: a list of tours that ticks itself off.
+- Targets inside modal dialogs and popovers work.
+- The CSS variables now live on `:root`. Overrides on `.fs-root` still work for the tour itself, but not for hints and the checklist.
+
+## 0.3.0
+
+- `tours`: several tours by name, with `useTour(name)`.
+- `remember`: finished tours stay away and a reload goes on with the open step. Uses the browser or your own store.
+- `autoStart` and `basePath`.
+- `onEnd` and `onStepChange` also get the name of the tour.
+
+## 0.2.0
+
+- `skip()`, a Skip button on the first step and a close button in the card.
+- `onEnd` gets a `reason`. New `onStepChange`.
+- Steps: `advanceOn`, `before`, `after`, `optional`, `interactive`, `align`, `padding`, `radius`, `wait`.
+- `target` can be an element, a React ref or a function.
+- Tour: `closable`, `outside`, `progress`, `keyboard`, `padding`, `radius`.
+- Scrolls sideways as well.
+- Tab stays between the card and the lit element.
+
+## 0.1.0
+
+First release.

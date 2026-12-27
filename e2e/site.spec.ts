@@ -28,3 +28,38 @@ test("the site tours itself", async ({ page }) => {
   await expect(page.locator(".fs-pane")).toHaveCount(1);
   expect(errors).toEqual([]);
 });
+
+test("the checklist and the hints on the site work", async ({ page }) => {
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.goto("http://localhost:5401/");
+  await page.getByRole("button", { name: "Split the light" }).click();
+  await page.locator(".fs-next").click();
+  await expect(page.locator(".fs-ring")).toHaveCount(4);
+  await page.locator(".fs-next").click();
+  await expect(page.locator(".fs-ring")).toHaveCount(1);
+  await page.locator(".fs-next").click();
+  await expect(page.locator(".fs-list small")).toHaveText("1 of 3");
+
+  await page.getByRole("button", { name: "Follow the pointer" }).click();
+  await expect(page.locator("#fs-title")).toHaveText("Your turn");
+  await page.locator("#go").click();
+  await expect(page.locator("#fs-title").last()).toHaveText("There it is");
+  await page.locator(".fs-next").click();
+  await expect(page.locator(".fs-list small")).toHaveText("2 of 3");
+
+  await page.getByRole("button", { name: "Take the tour into a dialog" }).click();
+  await page.locator(".fs-next").click();
+  await expect(page.locator("#fs-title").last()).toHaveText("Still with you");
+  await expect(page.locator("#notes")).toBeVisible();
+  await page.locator(".fs-next").click();
+  await expect(page.locator("#notes")).toBeHidden();
+  await expect(page.locator(".fs-list small")).toHaveText("3 of 3");
+
+  await expect(page.locator(".fs-root")).toHaveCount(0);
+  await page.getByRole("button", { name: "Another one" }).click();
+  await expect(page.locator("#fs-title")).toHaveText("Another one");
+  await page.locator(".fs-next").click();
+  await expect(page.locator(".fs-hint[aria-label='Another one']")).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

@@ -5,7 +5,7 @@ import { TourProvider, type TourStep } from "followspot";
 import { StrictMode, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { Console } from "./console.tsx";
-import { Code, Gels, Hero, Stress, gels } from "./sections.tsx";
+import { Code, Gels, Hero, Rehearsal, Stress, gels } from "./sections.tsx";
 
 const steps: TourStep[] = [
   { target: "#move", title: "It lands on a word", content: "The light takes the size and corners of whatever it points at." },
@@ -16,15 +16,43 @@ const steps: TourStep[] = [
   { target: "#install", title: "And that is the tour", content: "Press Done and it goes back to the button it came from." },
 ];
 
+const tours: Record<string, TourStep[]> = {
+  split: [
+    { target: "#fader-1", title: "One fader", content: "So far, one light on one thing." },
+    { target: "#fader-1", also: ["#fader-2", "#fader-3", "#fader-4"], title: "All four", content: "The light splits and lands on each of them." },
+    { target: "#go", title: "And one again", content: "They run back together on the way to the next step." },
+  ],
+  press: [
+    { target: "#go", cursor: true, advanceOn: "click", title: "Your turn", content: "The pointer shows what to do. The tour goes on when you press GO yourself." },
+    { target: ".stage", title: "There it is", content: "The next cue is on stage." },
+  ],
+  dialog: [
+    { target: "#open-notes", title: "This opens a dialog", content: "Press Next and the tour opens it for you." },
+    {
+      target: "#note",
+      title: "Still with you",
+      content: "The tour moves into the dialog, and closes it again when you leave.",
+      before: () => document.querySelector<HTMLDialogElement>("#notes")?.showModal(),
+      after: () => document.querySelector<HTMLDialogElement>("#notes")?.close(),
+    },
+  ],
+};
+
+const hints: Record<string, TourStep> = {
+  stage: { target: ".stage", title: "This is a hint", content: "A dot waits here until someone is curious. Once read, it is gone." },
+  gels: { target: "#gels", title: "Another one", content: "Hints share the light with your tours, so they look and move the same." },
+};
+
 function App() {
   const [gel, setGel] = useState(gels[0]!);
   const [slow, setSlow] = useState(false);
   return (
-    <TourProvider steps={steps} speed={slow ? 0.2 : 1}>
+    <TourProvider steps={steps} tours={tours} hints={hints} speed={slow ? 0.2 : 1}>
       <style>{`:root { --gel: ${gel.color}; --gel-ink: ${gel.ink}; --gel-dim: ${gel.dim}; }`}</style>
       <Hero />
       <Console />
       <Stress slow={slow} setSlow={setSlow} />
+      <Rehearsal />
       <Gels gel={gel} setGel={setGel} />
       <Code />
       <footer>

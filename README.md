@@ -120,16 +120,48 @@ With `remember`, a finished or skipped tour does not start by itself again, and 
 
 To show a changed tour to everyone again, give it a new name.
 
+## Hints
+
+For things that do not need a tour. A dot pulses on the corner of the target, and opens a single card with the light growing out of it. Once closed, the dot is gone.
+
+```tsx
+const hints = {
+  export: { target: "#export", title: "New: PDF export", content: "Next to CSV." },
+};
+
+<TourProvider steps={steps} hints={hints} remember>
+```
+
+Hints share their names with tours, so `useTour("export")` works for them too.
+
+## Checklist
+
+Lists tours and ticks off the ones that were finished. Each row starts its tour.
+
+```tsx
+<TourChecklist
+  title="Getting started"
+  items={[
+    { tour: "welcome", label: "Look around" },
+    { tour: "billing", label: "Find your invoices" },
+  ]}
+/>
+```
+
+Pass `done` on an item to decide for yourself when it is ticked.
+
 ## Steps
 
 | Field | |
 | --- | --- |
 | `title`, `content` | Text or JSX. |
 | `target` | CSS selector, element, React ref, or a function that returns an element. Without one the card is centred. |
+| `also` | More targets to light in the same step. The light splits to reach them and joins up again afterwards. |
 | `side`, `align` | `"bottom"`, `"top"`, `"right"` or `"left"`, and `"start"`, `"center"` or `"end"`. Another side is used if the card does not fit. |
 | `padding`, `radius` | Shape of the light. By default 8px around the target, with the target's own corners. |
 | `route` | Page the target is on. |
 | `advanceOn` | DOM event on the target that moves the tour on. Hides the Next button. |
+| `cursor` | `true` shows a pointer that goes to the target and clicks it, as a demonstration. Goes well with `advanceOn`. |
 | `interactive` | `false` blocks clicks on the lit element. |
 | `before`, `after` | See above. |
 | `optional` | Skip the step if its target is missing. |
@@ -141,6 +173,7 @@ To show a changed tour to everyone again, give it a new name.
 | --- | --- |
 | `steps` | The steps of a single tour. |
 | `tours` | Several tours by name. |
+| `hints` | Single steps by name, shown as dots. |
 | `autoStart` | `true` for the first tour, or a name. Waits until the user is on the page of the first step. |
 | `remember` | `true`, a storage key, or `{ load, save }`. |
 | `navigate` | Called with a step's `route` when it is on another page. |
@@ -151,7 +184,7 @@ To show a changed tour to everyone again, give it a new name.
 | `outside` | What a click on the dark area does: `"ignore"` (default), `"close"` or `"next"`. |
 | `keyboard` | `false` turns off the arrow keys and Escape. |
 | `progress` | `"dots"`, `"text"` or `"none"`. Dots by default, text above eight steps. |
-| `labels` | `{ next, back, done, skip, close, progress }`. `progress` is a function: `(current, total) => string`. |
+| `labels` | `{ next, back, done, skip, close, progress, hint, ticked, open }`. `progress` is a function: `(current, total) => string`. The last three are for screen readers. |
 | `padding`, `radius` | Defaults for every step. |
 | `wait` | Milliseconds to wait for a missing target. Default 3000. |
 | `card` | Your own component for the whole card. Gets `step` and everything from `useTour()`. |
@@ -160,11 +193,11 @@ To show a changed tour to everyone again, give it a new name.
 
 ## Styling
 
-Override the variables on `.fs-root`: `--fs-dim`, `--fs-bg`, `--fs-text`, `--fs-muted`, `--fs-accent`, `--fs-on-accent`, `--fs-radius`.
+Override the variables on `:root`: `--fs-dim`, `--fs-bg`, `--fs-text`, `--fs-muted`, `--fs-accent`, `--fs-on-accent`, `--fs-radius`. `--fs-hint-z` is the `z-index` of the dots, 40 by default.
 
 ## Without React
 
-`followspot/core` exports `createTour({ steps })` with the same options and plain text content. Call `tour.autoStart()` or `tour.resume()` when the page loads.
+`followspot/core` exports `createTour({ steps })` with the same options and plain text content. Call `tour.autoStart()` or `tour.resume()` when the page loads, and `tour.showHints()` for the dots.
 
 ## Development
 

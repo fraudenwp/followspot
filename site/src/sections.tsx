@@ -1,4 +1,4 @@
-import { useTour } from "followspot";
+import { TourChecklist, useTour } from "followspot";
 import { useRef, useState, type MouseEvent } from "react";
 
 export const gels = [
@@ -43,6 +43,31 @@ export function Stress({ slow, setSlow }: { slow: boolean; setSlow: (v: boolean)
         <button onClick={hammer}>Mash Next and Back</button>
         <button aria-pressed={slow} onClick={() => setSlow(!slow)}>{slow ? "Back to full speed" : "Run at one fifth speed"}</button>
       </div>
+    </section>
+  );
+}
+
+export function Rehearsal() {
+  return (
+    <section className="rehearsal">
+      <TourChecklist
+        title="Things to try"
+        items={[
+          { tour: "split", label: "Split the light over four faders" },
+          { tour: "press", label: "Follow the pointer and press GO" },
+          { tour: "dialog", label: "Take the tour into a dialog" },
+        ]}
+      />
+      <div>
+        <h2>Let people pick what to learn</h2>
+        <p>Name your tours, list them, and each one ticks itself off when it is finished. For the small things there are hints: the dots on this page wait until someone opens them.</p>
+        <button id="open-notes" onClick={() => document.querySelector<HTMLDialogElement>("#notes")?.showModal()}>Open the show notes</button>
+      </div>
+      <dialog id="notes">
+        <h3>Show notes</h3>
+        <p id="note">Hold the blackout for two breaths before cue 5.</p>
+        <form method="dialog"><button>Close notes</button></form>
+      </dialog>
     </section>
   );
 }
@@ -111,8 +136,9 @@ function Help() {
       <ul>
         <li><b>Waits for your app.</b> Slow pages and lazy components hold the light until the element is there.</li>
         <li><b>Crosses pages.</b> Give a step a route and pass your router.</li>
+        <li><b>Remembers.</b> A finished tour stays away, and a reload goes on where it stopped.</li>
         <li><b>Respects people.</b> Works from the keyboard, returns focus, and stays still when reduced motion is on.</li>
-        <li><b>Stays small.</b> About 8 KB of JavaScript, gzipped, and nothing else to install.</li>
+        <li><b>Stays small.</b> About 12 KB of JavaScript, gzipped, and nothing else to install.</li>
       </ul>
     </section>
   );

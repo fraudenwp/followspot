@@ -40,7 +40,7 @@ export interface CardProps extends TourControls {
 }
 
 type Passed =
-  | "steps" | "tours" | "remember" | "navigate" | "basePath" | "wait" | "onEnd" | "onStepChange" | "speed"
+  | "steps" | "tours" | "hints" | "remember" | "navigate" | "basePath" | "wait" | "onEnd" | "onStepChange" | "speed"
   | "closable" | "outside" | "progress" | "keyboard" | "padding" | "radius";
 
 export interface TourProviderProps extends Pick<TourOptions<TourStep>, Passed> {
@@ -55,6 +55,7 @@ export interface TourProviderProps extends Pick<TourOptions<TourStep>, Passed> {
 interface Shared {
   engine: Tour;
   state: TourState;
+  labels: Labels | undefined;
   stepsOf: (tour: string) => TourStep[];
 }
 
@@ -80,13 +81,59 @@ function useControls({ engine, state, stepsOf }: Shared, name?: string): TourCon
 
 /** Without a name the controls follow whichever tour runs, and `start` opens the first one. */
 export function useTour(name?: string): TourControls {
+  return useControls(useShared("useTour"), name);
+}
+
+function useShared(who: string): Shared {
   const shared = useContext(TourContext);
-  if (!shared) throw new Error("useTour needs a <TourProvider> above it.");
-  return useControls(shared, name);
+  if (!shared) throw new Error(`${who} needs a <TourProvider> above it.`);
+  return shared;
+}
+
+export interface ChecklistItem {
+  /** Tour that the row starts. Finishing it ticks the row. */
+  tour: string;
+  label: ReactNode;
+  /** Decide for yourself whether the row is ticked. */
+  done?: boolean;
+}
+
+export interface TourChecklistProps {
+  items: ChecklistItem[];
+  title?: ReactNode;
+  className?: string;
+}
+
+/** A list of tours that ticks itself off. The light grows out of the row and comes back to it. */
+export function TourChecklist({ items, title, className }: TourChecklistProps) {
+  const { engine, state, labels } = useShared("TourChecklist");
+  const isDone = (item: ChecklistItem) => item.done ?? state.seen[item.tour] === "done";
+  const count = items.filter(isDone).length;
+  return (
+    <section className={className ? `fs-list ${className}` : "fs-list"}>
+      <header>
+        <span>{title}</span>
+        <small>{labels?.progress?.(count, items.length) ?? `${count} of ${items.length}`}</small>
+      </header>
+      <div className="fs-bar" aria-hidden="true"><i style={{ width: `${(count / (items.length || 1)) * 100}%` }} /></div>
+      <ul>
+        {items.map((item) => (
+          <li key={item.tour}>
+            <button type="button" className={isDone(item) ? "done" : undefined} onClick={(e) => engine.start(e.currentTarget, 0, item.tour)}>
+              <svg viewBox="0 0 22 22" role="img" aria-label={isDone(item) ? (labels?.ticked ?? "Done:") : (labels?.open ?? "To do:")}>
+                <circle cx="11" cy="11" r="9" /><path d="M6.8 11.4l2.9 2.9 5.6-6.2" />
+              </svg>
+              <span>{item.label}</span>
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
 }
 
 export function TourProvider(props: TourProviderProps) {
-  const { steps, tours, autoStart, remember, card: Card, children } = props;
+  const { steps, tours, hints, labels, autoStart, remember, card: Card, children } = props;
   const latest = useRef(props);
   useEffect(() => {
     latest.current = props;
@@ -100,6 +147,7 @@ export function TourProvider(props: TourProviderProps) {
     createTour<TourStep>({
       get steps() { return latest.current.steps; },
       get tours() { return latest.current.tours; },
+      get hints() { return latest.current.hints; },
       get remember() { return latest.current.remember; },
       get basePath() { return latest.current.basePath; },
       get wait() { return latest.current.wait; },
@@ -137,9 +185,16 @@ export function TourProvider(props: TourProviderProps) {
     return () => clearTimeout(timer);
   }, [engine, autoStart, memory]);
 
+  const hinted = !!hints;
+  useEffect(() => {
+    if (!hinted) return;
+    engine.showHints();
+    return () => engine.hideHints();
+  }, [engine, hinted, memory]);
+
   const shared = useMemo<Shared>(
-    () => ({ engine, state, stepsOf: (tour) => (tour === "default" && steps) || tours?.[tour] || [] }),
-    [engine, state, steps, tours],
+    () => ({ engine, state, labels, stepsOf: (tour) => (tour === "default" && steps) || tours?.[tour] || (hints?.[tour] ? [hints[tour]] : []) }),
+    [engine, state, labels, steps, tours, hints],
   );
   const controls = useControls(shared);
 
