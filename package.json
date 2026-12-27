@@ -1,7 +1,6 @@
 {
   "name": "followspot",
   "version": "0.1.0",
-  "private": true,
   "description": "Product tours that move well. A light that travels between elements, for React and Next.js.",
   "keywords": [
     "product tour",
@@ -18,6 +17,8 @@
     "type": "git",
     "url": "git+https://github.com/fraudenwp/followspot.git"
   },
+  "homepage": "https://fraudenwp.github.io/followspot/",
+  "bugs": "https://github.com/fraudenwp/followspot/issues",
   "type": "module",
   "sideEffects": [
     "*.css"

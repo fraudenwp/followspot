@@ -6,7 +6,11 @@ Product tours that move well. A followspot is the stage light that tracks a perf
 
 For React 18 and up, including Next.js and Vite. No runtime dependencies.
 
-Not on npm yet. The API may still change.
+```
+npm install followspot
+```
+
+This is an early version, so the API may still change before 1.0.
 
 ```tsx
 import { TourProvider, useTour } from "followspot";
