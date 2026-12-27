@@ -1,0 +1,49 @@
+import { TourProvider, useTour, type CardProps, type TourStep } from "followspot";
+import "followspot/styles.css";
+import { StrictMode, useState } from "react";
+import { createRoot } from "react-dom/client";
+import { BrowserRouter, Route, Routes, useNavigate } from "react-router";
+
+const steps: TourStep[] = [
+  { route: "/", target: "#inbox", title: "Inbox", content: "Messages from every channel." },
+  { route: "/settings", target: "#hours", title: "Working hours", content: "Replies wait until you are back." },
+];
+
+/** A card of your own. State and context work inside it like anywhere else. */
+function Card({ step, index, total, next, prev, end }: CardProps) {
+  const [liked, setLiked] = useState(false);
+  return (
+    <div className="my-card" style={{ padding: 20 }}>
+      <small>{index + 1} of {total}</small>
+      <h3 style={{ margin: "4px 0" }}>{step.title}</h3>
+      <p>{step.content}</p>
+      <button onClick={() => setLiked(true)}>{liked ? "Thanks!" : "Helpful?"}</button>{" "}
+      {index > 0 && <button onClick={prev}>Back</button>}{" "}
+      <button onClick={next}>{index + 1 === total ? "Finish" : "Continue"}</button>{" "}
+      <button onClick={end}>Skip</button>
+    </div>
+  );
+}
+
+function Start() {
+  const { start, active } = useTour();
+  return <button id="start" onClick={start}>{active ? "Tour running" : "Take the tour"}</button>;
+}
+
+function App() {
+  const navigate = useNavigate();
+  const [result, setResult] = useState("");
+  return (
+    <TourProvider steps={steps} navigate={navigate} card={Card} onEnd={(r) => setResult(r.completed ? "completed" : "left early")}>
+      <Start /> <output id="result">{result}</output>
+      <Routes>
+        <Route path="/" element={<section id="inbox" style={{ width: 300, padding: 24 }}>Inbox</section>} />
+        <Route path="/settings" element={<section id="hours" style={{ width: 360, margin: 80, padding: 24 }}>Hours</section>} />
+      </Routes>
+    </TourProvider>
+  );
+}
+
+createRoot(document.getElementById("root")!).render(
+  <StrictMode><BrowserRouter><App /></BrowserRouter></StrictMode>,
+);

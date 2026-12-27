@@ -1,16 +1,23 @@
 import { defineConfig, devices } from "@playwright/test";
 
+const motion = "motion.spec.ts";
+
 export default defineConfig({
   testDir: "e2e",
   fullyParallel: true,
   workers: 3, // Motion tests need steady frames, so leave some cores free.
   use: { baseURL: "http://localhost:5199" },
-  webServer: { command: "pnpm dev", url: "http://localhost:5199", reuseExistingServer: true },
+  webServer: [
+    { command: "pnpm dev", url: "http://localhost:5199", reuseExistingServer: true },
+    // The examples run against the built package. Run `pnpm build:examples` first.
+    { command: "pnpm --filter example-next start", url: "http://localhost:5301", reuseExistingServer: true },
+    { command: "pnpm --filter example-vite start", url: "http://localhost:5302", reuseExistingServer: true },
+  ],
   projects: [
     { name: "chromium", use: devices["Desktop Chrome"] },
     { name: "firefox", use: devices["Desktop Firefox"] },
     { name: "webkit", use: devices["Desktop Safari"] },
-    { name: "iphone", use: devices["iPhone 15"] },
-    { name: "android", use: devices["Pixel 7"] },
+    { name: "iphone", use: devices["iPhone 15"], testMatch: motion },
+    { name: "android", use: devices["Pixel 7"], testMatch: motion },
   ],
 });

@@ -1,0 +1,7 @@
+{
+  "name": "example-next",
+  "private": true,
+  "scripts": { "dev": "next dev -p 5301", "build": "next build", "start": "next start -p 5301" },
+  "dependencies": { "followspot": "workspace:*", "next": "^16.5.3", "react": "^19.0.0", "react-dom": "^19.0.0" },
+  "devDependencies": { "@types/node": "^26.0.0", "@types/react": "^19.0.0", "typescript": "^5.9.0" }
+}

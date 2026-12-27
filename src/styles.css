@@ -24,21 +24,24 @@
 }
 .fs-pane { position: absolute; top: 0; left: 0; padding: 20px 22px 4px; }
 .fs-pane h2 { margin: 0 0 6px; font-size: 17px; line-height: 1.3; font-weight: 640; letter-spacing: -0.012em; text-wrap: balance; }
-.fs-pane p { margin: 0; color: var(--fs-muted); text-wrap: pretty; }
+.fs-body { margin: 0; color: var(--fs-muted); text-wrap: pretty; }
+.fs-custom { padding: 0; }
+.fs-custom .fs-body { color: inherit; }
+.fs-card:focus { outline: none; }
 .fs-foot { position: absolute; inset: auto 0 0; display: flex; align-items: center; gap: 4px; padding: 14px 14px 14px 22px; }
 .fs-dots { display: flex; gap: 5px; margin-right: auto; }
 .fs-dots i { width: 6px; height: 6px; border-radius: 3px; background: var(--fs-text); opacity: 0.16; transition: width 0.45s cubic-bezier(0.3, 1.5, 0.5, 1), opacity 0.25s; }
 .fs-dots i.on { width: 20px; opacity: 1; }
-.fs-root button {
+.fs-foot button {
   font: inherit; font-size: 14px; font-weight: 560; height: 36px; padding: 0 15px; border: 0; border-radius: 10px;
   cursor: pointer; background: none; color: var(--fs-muted); transition: scale 0.15s, opacity 0.2s, background 0.15s;
 }
-.fs-root button:active { scale: 0.96; }
-.fs-root button:focus-visible { outline: 2px solid #3b7cff; outline-offset: 2px; }
+.fs-foot button:active { scale: 0.96; }
+.fs-foot button:focus-visible { outline: 2px solid #3b7cff; outline-offset: 2px; }
 .fs-back:hover { background: rgb(0 0 0 / 0.05); }
-.fs-root .fs-next { background: var(--fs-accent); color: var(--fs-on-accent); min-width: 68px; }
-.fs-root .fs-back.off { opacity: 0; pointer-events: none; }
+.fs-foot .fs-next { background: var(--fs-accent); color: var(--fs-on-accent); min-width: 68px; }
+.fs-foot .fs-back.off { opacity: 0; pointer-events: none; }
 .fs-next[aria-busy="true"] { animation: fs-wait 1s 0.25s ease-in-out infinite alternate; }
 @keyframes fs-wait { to { opacity: 0.45; } }
-@media (pointer: coarse) { .fs-root button { height: 44px; padding: 0 18px; } }
+@media (pointer: coarse) { .fs-foot button { height: 44px; padding: 0 18px; } }
 @media (prefers-reduced-motion: reduce) { .fs-root *, .fs-root { transition: none !important; } .fs-next[aria-busy="true"] { animation: none; opacity: 0.6; } }

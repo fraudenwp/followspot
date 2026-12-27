@@ -1,9 +1,9 @@
 import { expect, test, type Page } from "@playwright/test";
-import type { createTour } from "../src/tour.ts";
+import type { createTour, Tour } from "../src/tour.ts";
 
 declare global {
   interface Window {
-    tour: ReturnType<typeof createTour>;
+    tour: Tour;
     createTour: typeof createTour;
   }
 }

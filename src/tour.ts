@@ -2,12 +2,24 @@ import { Spring, type SpringConfig } from "./spring.ts";
 
 export type Side = "bottom" | "top" | "right" | "left";
 
-export interface Step {
+/** Where a step points. What the card says is up to the renderer. */
+export interface Anchor {
   /** CSS selector. Leave out for a centred card with no light. */
   target?: string;
+  side?: Side;
+  /** Path of the page the target lives on, as the address bar shows it. Needs `navigate`. */
+  route?: string;
+}
+
+export interface Step extends Anchor {
   title: string;
   content: string;
-  side?: Side;
+}
+
+export interface TourState {
+  active: boolean;
+  /** Index of the step in the card, -1 while nothing is shown. */
+  index: number;
 }
 
 /** x and y are the centre, in viewport pixels. */
@@ -26,19 +38,70 @@ const SPRING_EASE =
 
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
 
-export interface TourOptions {
-  steps: Step[];
+export interface Labels {
+  next?: string;
+  back?: string;
+  done?: string;
+}
+
+/** Empty elements inside the card, to be filled by the renderer. `body` is all of it in custom mode. */
+export interface Slot {
+  title: HTMLElement | null;
+  body: HTMLElement;
+}
+
+export interface TourOptions<S extends Anchor = Step> {
+  steps: S[];
+  /** Client side navigation, such as `router.push`. */
+  navigate?: (route: string) => void;
+  labels?: Labels;
+  onChange?: (state: TourState) => void;
+  /** Runs once when the tour closes. `completed` is false if the user left early. */
+  onEnd?: (result: { completed: boolean; index: number }) => void;
+  /** Fills the card. The returned function runs when that content has left. */
+  render?: (slot: Slot, index: number) => () => void;
+  /** Leave out the built-in title, dots and buttons. `render` draws the whole card. */
+  custom?: boolean;
   /** Milliseconds to wait for a target that is not on the page yet. Default 3000. */
   wait?: number;
   /** Playback rate, for debugging the motion. */
   speed?: number;
 }
 
+export interface Tour {
+  /** Pass the element that opens the tour, so the light can grow out of it and return to it. */
+  start(from?: Element | null): void;
+  next(): void;
+  prev(): void;
+  goTo(index: number): void;
+  end(): void;
+  /** Removes everything at once, without the closing motion. */
+  destroy(): void;
+  speed: number;
+}
+
 const isReady = (node: Element) => node.isConnected && node.getClientRects().length > 0;
 /** First visible match, so a hidden mobile or desktop twin does not win. */
 const find = (selector: string) => [...document.querySelectorAll(selector)].find(isReady) ?? null;
 
-export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
+const path = (url: string) => new URL(url, location.href).pathname.replace(/\/$/, "");
+
+const renderText = (steps: Anchor[]) => (slot: Slot, i: number) => {
+  const step = steps[i] as Step;
+  if (slot.title) slot.title.textContent = step.title;
+  slot.body.textContent = step.content;
+  return () => {};
+};
+
+/** Options are read when needed, so getters can feed in fresh values. */
+export function createTour(options: TourOptions): Tour;
+/** Steps can have any shape as long as `render` knows what to do with them. */
+export function createTour<S extends Anchor>(options: TourOptions<S> & Required<Pick<TourOptions, "render">>): Tour;
+export function createTour<S extends Anchor>(options: TourOptions<S>): Tour {
+  let speed = options.speed ?? 1;
+  const patience = () => options.wait ?? 3000;
+  /** Routes can end up on another path (base path, locale, redirect). Remembers where. */
+  const landed = new Map<string, string>();
   // Every light spring holds the distance to the live target, not a screen position.
   // The light therefore sticks to the target while the page scrolls, and since our own
   // scrolling uses the same spring, both read as one motion.
@@ -51,7 +114,7 @@ export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
   let index = 0;
   /** Step whose text is in the card, -1 before the first one appears. */
   let showing = -1;
-  let pending: { i: number; until: number } | null = null;
+  let pending: { i: number; until: number; from: string } | null = null;
   let el: Element | null = null;
   let chain: Element[] = [];
   let origin: Element | null = null;
@@ -163,7 +226,7 @@ export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
       right: innerWidth - (box.x + box.w / 2) - w,
       left: box.x - box.w / 2 - w,
     };
-    const order = [spot?.side, steps[index]?.side, "bottom", "top", "right", "left"] as const;
+    const order = [spot?.side, options.steps[index]?.side, "bottom", "top", "right", "left"] as const;
     const side = order.find((s) => s && room[s] >= GAP + EDGE);
     if (!side) return { ...mid, y: innerHeight - h / 2 - EDGE };
     const out = { bottom: [0, 1], top: [0, -1], right: [1, 0], left: [-1, 0] }[side] as [number, number];
@@ -181,8 +244,9 @@ export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
     if (!ui) return;
 
     // Frameworks replace nodes on re-render, so a lost target is looked up again.
-    if (!pending && !closing && el && !isReady(el)) pending = { i: index, until: now + wait };
-    if (pending && (find(steps[pending.i]!.target!) || now > pending.until)) goTo(pending.i, true);
+    if (!pending && !closing && el && !isReady(el)) pending = { i: index, until: now + patience(), from: path("") };
+    if (pending && (locate(pending.i) !== undefined || now > pending.until)) goTo(pending.i, true);
+    if (!ui) return;
 
     for (const [s, m] of scrolls) {
       m.pos.step(m.to, dt, move);
@@ -247,18 +311,44 @@ export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
     if (closing && dim.value < 0.004 && shown.value < 0.004) teardown();
   }
 
+  function onRoute(route: string | undefined): boolean {
+    if (!route || !options.navigate) return true;
+    const here = path("");
+    if (here === path(route) || here === landed.get(route)) return true;
+    if (!pending || pending.from === here) return false;
+    landed.set(route, here);
+    return true;
+  }
+
+  /** The step's element, null if it has none by design, undefined if it is not there yet. */
+  function locate(i: number): Element | null | undefined {
+    const step = options.steps[i];
+    if (!step) return null;
+    if (!onRoute(step.route)) return undefined;
+    return step.target ? (find(step.target) ?? undefined) : null;
+  }
+
   function goTo(i: number, giveUp = false) {
     if (!ui || closing || i < 0) return;
-    if (i >= steps.length) return end();
-    const step = steps[i]!;
-    const node = step.target ? find(step.target) : null;
-    if (step.target && !node) {
+    if (i >= options.steps.length) return end(true);
+    const step = options.steps[i]!;
+    if (!giveUp) {
+      if (pending?.i === i) return;
+      pending = null;
+      if (!onRoute(step.route)) {
+        pending = { i, until: performance.now() + patience(), from: path("") };
+        ui.busy(true);
+        return options.navigate!(step.route!);
+      }
+    }
+    const node = locate(i);
+    if (node === undefined) {
       if (!giveUp) {
-        if (pending?.i !== i) pending = { i, until: performance.now() + wait };
+        pending = { i, until: performance.now() + patience(), from: path("") };
         ui.busy(true);
         return;
       }
-      console.warn(`[followspot] "${step.target}" never appeared, showing the step without a light.`);
+      console.warn(`[followspot] "${step.target ?? step.route}" never appeared, showing the step without a light.`);
     }
     pending = null;
     ui.busy(false);
@@ -270,22 +360,27 @@ export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
       for (const s of [card.x, card.y]) Object.assign(s, { value: 0, velocity: 0 });
     }
     spot = spot && { ...spot, side: null };
-    anchor(node);
-    if (showing !== i) cardHeight = ui.show(step, i, dir);
+    anchor(node ?? null);
+    if (showing !== i) cardHeight = ui.show(i, dir);
     if (showing < 0) {
       Object.assign(card.w, { value: cardWidth(), velocity: 0 });
       Object.assign(card.h, { value: cardHeight, velocity: 0 });
-      ui.next.focus({ preventScroll: true });
+      ui.focus();
     }
-    showing = i;
+    if (showing !== i) {
+      showing = i;
+      options.onChange?.({ active: true, index: i });
+    }
   }
 
   function start(from: Element | null = null) {
-    if (!steps.length) return;
+    if (!options.steps.length) return;
     if (ui) {
+      const revived = closing;
       closing = false;
       goTo(0);
-      if (showing >= 0) ui.next.focus({ preventScroll: true });
+      if (showing >= 0) ui.focus();
+      if (revived) options.onChange?.({ active: true, index: showing });
       return;
     }
     origin = from;
@@ -308,7 +403,7 @@ export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
     raf = requestAnimationFrame(frame);
   }
 
-  function end() {
+  function end(completed = false) {
     if (!ui || closing) return;
     stopScrolling();
     closing = true;
@@ -316,6 +411,8 @@ export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
     const b = origin?.isConnected ? origin.getBoundingClientRect() : null;
     if (b && b.bottom > 0 && b.top < innerHeight) anchor(origin);
     if (returnFocus instanceof HTMLElement) returnFocus.focus({ preventScroll: true });
+    options.onChange?.({ active: false, index: -1 });
+    options.onEnd?.({ completed, index: showing });
   }
 
   function teardown() {
@@ -323,27 +420,34 @@ export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
     ui?.remove();
     ui = null;
     scrolls.clear();
+    pending = null;
+    closing = false;
   }
 
   function mount() {
     const root = document.createElement("div");
     root.className = "fs-root";
     root.popover = "manual"; // The top layer beats every z-index in the host app.
+    const footer = options.custom
+      ? ""
+      : `<div class="fs-foot"><div class="fs-dots" aria-hidden="true">${"<i></i>".repeat(options.steps.length)}</div>
+          <button type="button" class="fs-back"></button><button type="button" class="fs-next"></button></div>`;
     root.innerHTML = `<svg class="fs-dim" aria-hidden="true"><path fill-rule="evenodd"/></svg><div class="fs-ring"></div>
-      <div class="fs-card" role="dialog" aria-labelledby="fs-title" aria-describedby="fs-body">
-        <div class="fs-panes" aria-live="polite"></div>
-        <div class="fs-foot"><div class="fs-dots" aria-hidden="true">${"<i></i>".repeat(steps.length)}</div>
-          <button type="button" class="fs-back">Back</button><button type="button" class="fs-next">Next</button></div>
+      <div class="fs-card" role="dialog" tabindex="-1">
+        <div class="fs-panes" aria-live="polite"></div>${footer}
       </div>`;
     document.body.append(root);
     root.showPopover();
     const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     const dimEl = root.querySelector("path")!;
-    const [ring, cardEl, panes, foot] = [q(".fs-ring"), q(".fs-card"), q(".fs-panes"), q(".fs-foot")];
-    const next = q<HTMLButtonElement>(".fs-next");
-    const back = q<HTMLButtonElement>(".fs-back");
-    next.onclick = () => goTo(index + 1);
-    back.onclick = () => goTo(index - 1);
+    const [ring, cardEl, panes] = [q(".fs-ring"), q(".fs-card"), q(".fs-panes")];
+    const foot = root.querySelector<HTMLElement>(".fs-foot");
+    const next = root.querySelector<HTMLButtonElement>(".fs-next");
+    const back = root.querySelector<HTMLButtonElement>(".fs-back");
+    if (next) next.onclick = () => goTo(index + 1);
+    if (back) back.onclick = () => goTo(index - 1);
+    const leaving = new Set<() => void>();
+    let leave = () => {};
 
     const abort = new AbortController();
     const on = { signal: abort.signal, passive: true };
@@ -369,40 +473,72 @@ export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
     const fit = () => {
       const pane = panes.lastElementChild as HTMLElement;
       pane.style.width = `${cardWidth()}px`;
-      return pane.offsetHeight + foot.offsetHeight;
+      return pane.offsetHeight + (foot?.offsetHeight ?? 0);
     };
+    // Content can grow after it is shown: async renderers, images, fonts.
+    const grown = new ResizeObserver(() => {
+      if (!ui || showing < 0) return;
+      const height = fit();
+      if (height === cardHeight) return;
+      cardHeight = height;
+      absorbCard = true;
+      if (shown.value < 0.1) card.h.value = height;
+    });
 
     return {
-      next,
-      busy: (on: boolean) => next.setAttribute("aria-busy", `${on}`),
+      focus: () => (next ?? cardEl).focus({ preventScroll: true }),
+      busy: (on: boolean) => (next ?? cardEl).setAttribute("aria-busy", `${on}`),
       remove() {
         abort.abort();
+        grown.disconnect();
+        leave();
+        for (const done of leaving) done();
         root.remove();
       },
-      show(step: Step, i: number, dir: number): number {
+      show(i: number, dir: number): number {
         const soft = calm();
-        for (const old of panes.children) {
-          old.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+        const done = leave;
+        leaving.add(done);
+        const old = panes.lastElementChild;
+        if (old) {
+          grown.disconnect();
+          old.querySelectorAll("#fs-title, #fs-body").forEach((n) => n.removeAttribute("id"));
           old.setAttribute("aria-hidden", "true");
+          (old as HTMLElement).inert = true;
           play(old, [{ opacity: 0, transform: soft ? "none" : `translateX(${-dir * 28}px)`, filter: "blur(5px)" }], {
             duration: 200, easing: "ease-out", fill: "forwards",
-          }).onfinish = () => old.remove();
+          }).onfinish = () => {
+            leaving.delete(done);
+            done();
+            old.remove();
+          };
         }
         const pane = document.createElement("div");
-        pane.className = "fs-pane";
-        const title = Object.assign(document.createElement("h2"), { id: "fs-title", textContent: step.title });
-        const body = Object.assign(document.createElement("p"), { id: "fs-body", textContent: step.content });
-        pane.append(title, body);
+        pane.className = options.custom ? "fs-pane fs-custom" : "fs-pane";
+        const title = options.custom ? null : Object.assign(document.createElement("h2"), { id: "fs-title" });
+        const body = Object.assign(document.createElement("div"), { id: "fs-body", className: "fs-body" });
+        const parts = title ? [title, body] : [body];
+        pane.append(...parts);
         panes.append(pane);
-        [title, body].forEach((node, n) => {
+        leave = (options.render ?? renderText(options.steps))({ title, body }, i);
+        grown.observe(pane);
+        parts.forEach((node, n) => {
           const delay = 50 + n * 55;
           play(node, [{ opacity: 0, filter: "blur(5px)" }, { opacity: 1, filter: "blur(0)" }], { duration: 260, delay, easing: "ease-out", fill: "backwards" });
           if (!soft) play(node, [{ transform: `translateX(${dir * 34}px)` }, { transform: "none" }], { duration: 900, delay, easing: SPRING_EASE, fill: "backwards" });
         });
-        q(".fs-dots").childNodes.forEach((d, n) => (d as Element).classList.toggle("on", n === i));
-        next.textContent = i === steps.length - 1 ? "Done" : "Next";
-        back.classList.toggle("off", i === 0);
-        back.disabled = i === 0;
+        if (title) {
+          cardEl.setAttribute("aria-labelledby", "fs-title");
+          cardEl.setAttribute("aria-describedby", "fs-body");
+        } else cardEl.setAttribute("aria-label", `${i + 1} / ${options.steps.length}`);
+        root.querySelectorAll(".fs-dots i").forEach((d, n) => d.classList.toggle("on", n === i));
+        if (next && back) {
+          const { labels } = options;
+          next.textContent = i === options.steps.length - 1 ? (labels?.done ?? "Done") : (labels?.next ?? "Next");
+          back.textContent = labels?.back ?? "Back";
+          back.classList.toggle("off", i === 0);
+          back.disabled = i === 0;
+        }
         return fit();
       },
       draw(h: Box, alpha: number, c: { x: number; y: number; w: number; h: number }, grow: number) {
@@ -418,9 +554,13 @@ export function createTour({ steps, wait = 3000, speed = 1 }: TourOptions) {
   }
 
   return {
-    start, end, goTo,
+    start,
+    goTo: (i: number) => goTo(i),
+    end: () => end(),
+    destroy: teardown,
     next: () => goTo(index + 1),
     prev: () => goTo(index - 1),
-    set speed(v: number) { speed = v; },
+    get speed() { return speed; },
+    set speed(v) { speed = v; },
   };
 }
