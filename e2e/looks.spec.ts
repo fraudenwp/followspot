@@ -112,3 +112,32 @@ test("a step can have a wider card that still fits the screen", async ({ page })
   const want = Math.min(420, page.viewportSize()!.width - 32);
   await expect.poll(() => page.evaluate(() => document.querySelector<HTMLElement>(".fs-card")!.offsetWidth)).toBeCloseTo(want, -0.5);
 });
+
+for (const dir of ["ltr", "rtl"]) {
+  test(`text without a title makes room for the close button, ${dir}`, async ({ page }) => {
+    await page.evaluate((d) => {
+      document.documentElement.dir = d;
+      const words = "Every row here is one order and you can open it. ".repeat(4);
+      window.tour = window.createTour({ steps: [{ target: "#create", content: words }, { target: "#create", title: "Titled", content: words }] } as never);
+      window.tour.start();
+    }, dir);
+    const overlap = () => page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector("#fs-body")!);
+      const x = document.querySelector(".fs-close svg")!.getBoundingClientRect();
+      return [...range.getClientRects()].some((r) => r.left < x.right && r.right > x.left && r.top < x.bottom && r.bottom > x.top);
+    });
+    await expect(page.locator("#fs-body")).toBeVisible();
+    await page.waitForTimeout(1300);
+    expect(await overlap()).toBe(false);
+    // Only the first line is shorter.
+    const widths = await page.evaluate(() => {
+      const range = document.createRange();
+      range.selectNodeContents(document.querySelector("#fs-body")!);
+      const pane = document.querySelector(".fs-body")!.getBoundingClientRect();
+      return [...range.getClientRects()].map((r) => pane.width - r.width);
+    });
+    expect(widths[0]).toBeGreaterThanOrEqual(23);
+    expect(Math.min(...widths.slice(1))).toBeLessThan(widths[0]!);
+  });
+}

@@ -148,6 +148,10 @@ interface Visit {
   dir: number;
   phase: "route" | "before" | "target";
   until: number;
+  /** The step that was asked for. Another one than `i` once optional steps were left out on the way. */
+  asked: number;
+  /** Since when the page has had time to show the target. Zero if that starts with the look for it. */
+  since: number;
   /** Path when the visit began. Empty turns redirect detection off. */
   from: string;
   /** `before` ran, so `after` is owed. */
@@ -1021,23 +1025,31 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     else undo();
   }
 
-  /** `from` is the path the app itself is already leaving, so `navigate` is not needed. */
-  function goTo(i: number, dir = Math.sign(i - index) || 1, from?: string): void {
+  /**
+   * `from` is the path the app itself is already leaving, so `navigate` is not needed.
+   * `missed` is the visit to an optional step that was left out, if this one follows from it.
+   */
+  function goTo(i: number, dir = Math.sign(i - index) || 1, from?: string, missed?: Visit): void {
     if (!ui || closing || i < 0) return;
     if (i >= steps().length) return end("done");
     const step = steps()[i]!;
     if (isOff(step)) {
       const to = past(i, dir);
-      return to < 0 ? undefined : goTo(to, dir);
+      return to < 0 ? undefined : goTo(to, dir, undefined, missed);
     }
+    // Asked for again while optional steps are being left out: it is already past them.
+    if (!missed && pending && pending !== visit && pending.asked === i) return;
     if (pending ? pending.i === i : visit?.i === i && (el || !step.target)) return;
     const old = [pending, visit];
-    const next: Visit = { tour: name, i, dir, phase: "route", until: performance.now() + patience(), from: from ?? path(""), began: false };
+    const next: Visit = { tour: name, i, dir, phase: "route", until: performance.now() + patience(), asked: missed?.asked ?? i, since: missed?.since ?? performance.now(), from: from ?? path(""), began: false };
     pending = next;
     keep({ at: { tour: name, index: i } });
     old.forEach(leave);
     if (pending !== next) return;
-    if (from === undefined && !onRoute(step.route)) options.navigate!(step.route!);
+    if (from === undefined && !onRoute(step.route)) {
+      next.since = 0;
+      options.navigate!(step.route!);
+    }
     advance();
     if (pending === next) ui?.busy(true);
   }
@@ -1066,7 +1078,11 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
       if (!onRoute(step.route)) return performance.now() > p.until ? giveUp(p, step) : undefined;
       p.phase = "before";
       p.began = true;
-      const look = () => Object.assign(p, { phase: "target", until: performance.now() + patience(step), work: undefined });
+      const look = () => {
+        if (step.before || !p.since) p.since = performance.now();
+        // Several optional steps in a row share one wait, or leaving them out would take that long for each.
+        Object.assign(p, { phase: "target", until: (step.optional ? p.since : performance.now()) + patience(step), work: undefined });
+      };
       let work: unknown;
       try {
         work = step.before?.();
@@ -1092,7 +1108,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     // The current step stays even if its target went away.
     if (step.optional && p !== visit) {
       const i = past(p.i, p.dir);
-      return i < 0 ? goTo(index) : goTo(i, p.dir);
+      return i < 0 ? goTo(index) : goTo(i, p.dir, undefined, p);
     }
     console.warn(`[followspot] The target of step ${p.i + 1} never appeared, showing it without a light.`, step.target ?? step.route);
     settle(p, null);

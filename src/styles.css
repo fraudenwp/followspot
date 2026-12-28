@@ -96,6 +96,9 @@
 .fs-close:active { scale: 0.92; }
 .fs-close:focus-visible { outline: 2px solid #3b7cff; outline-offset: 1px; }
 .fs-card:has(.fs-close) .fs-pane h2 { padding-inline-end: 22px; }
+.fs-pane h2:empty { display: none; }
+/* Without a title only the first line has to make room. */
+.fs-card:has(.fs-close) h2:empty + .fs-body::before { content: ""; float: inline-end; width: 24px; height: 22px; }
 .fs-cursor { position: absolute; top: 0; left: 0; }
 .fs-cursor b, .fs-cursor i { position: absolute; top: 0; left: 0; }
 .fs-cursor svg { display: block; width: 26px; height: 26px; margin: -2px; transform-origin: 2px 2px; overflow: visible; filter: drop-shadow(0 2px 4px rgb(0 0 0 / 0.35)); }

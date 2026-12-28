@@ -427,7 +427,7 @@ In Next.js put it in a `useEffect` and check `process.env.NODE_ENV === "developm
 | `interactive` | `false` blocks clicks on the lit element. |
 | `dim` | `false` keeps the page bright and usable. See [Without the dark](#without-the-dark). |
 | `before`, `after` | See [Letting the user do it](#letting-the-user-do-it). |
-| `optional` | Skip the step if its target is missing. |
+| `optional` | Skip the step if its target is missing. Several in a row share one wait. |
 | `scroll` | `false` leaves the page where it is, even if the target is out of view. |
 | `scrollOffset` | Space to keep above and below the target when scrolling to it. Default 96. |
 | `closable` | `false` takes away the close button, Skip and Escape while this step is open. |

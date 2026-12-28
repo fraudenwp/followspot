@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.3
+
+- Pressing Next again while missing `optional` steps are skipped no longer starts the search over.
+- Several missing `optional` steps in a row share one wait. Nine of them took five seconds before.
+- The text of a step without a title no longer runs under the close button.
+
 ## 0.14.2
 
 - The docs come with the package, in `node_modules/followspot/docs`.

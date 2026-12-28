@@ -206,6 +206,49 @@ test("optional steps are skipped both ways when their target is missing", async 
   expect(await log(page)).toEqual(["-1>1", "1>3", "3>1", "1>3", "done true 3"]);
 });
 
+test("pressing Next again does not start the search for optional steps over", async ({ page }) => {
+  const gone = Array.from({ length: 4 }, (_, i) => ({ target: `#nope-${i}`, title: "Gone", content: "", optional: true, wait: 300 * (i + 1) }));
+  await begin(page, { steps: [three[0]!, ...gone, three[1]!] });
+  await settled(page, "#create");
+  // The waits end 1.2 seconds after the first press, and the presses go on for longer.
+  await page.evaluate(() => {
+    const timer = setInterval(() => (window.tour.state.index === 0 ? window.tour.next() : clearInterval(timer)), 200);
+    setTimeout(() => clearInterval(timer), 4000);
+  });
+  await expect(title(page)).toHaveText("Two", { timeout: 3000 });
+  await settled(page, "#avatar");
+});
+
+test("missing optional steps in a row share one wait, unless something happens in between", async ({ page }) => {
+  const took = (withBefore: boolean) => page.evaluate((b) => new Promise<number>((done) => {
+    const gone = Array.from({ length: 5 }, (_, i) => ({ target: `#nope-${i}`, title: "Gone", content: "", optional: true, wait: 400, ...(b && { before: () => {} }) }));
+    let began = 0;
+    const tour = window.createTour({
+      steps: [{ target: "#create", title: "One", content: "" }, ...gone],
+      onEnd: () => done(performance.now() - began),
+    });
+    tour.start();
+    setTimeout(() => { began = performance.now(); tour.next(); }, 600);
+  }), withBefore);
+  const plain = await took(false);
+  expect(plain).toBeGreaterThan(390);
+  expect(plain).toBeLessThan(1200);
+  await expect(page.locator(".fs-root")).toHaveCount(0);
+  // A step that opens something itself gets its full time.
+  expect(await took(true)).toBeGreaterThan(1990);
+});
+
+test("Back still works while optional steps are looked for", async ({ page }) => {
+  await begin(page, { steps: [three[0]!, three[1]!, { target: "#nope", title: "Gone", content: "", optional: true, wait: 3000 }, three[0]!] }, 0);
+  await settled(page, "#create");
+  await page.locator(".fs-next").click();
+  await settled(page, "#avatar");
+  await page.locator(".fs-next").click();
+  await page.locator(".fs-back").click();
+  await settled(page, "#create");
+  await expect(title(page)).toHaveText("One");
+});
+
 test("interactive: false blocks the lit element", async ({ page }) => {
   await begin(page, { steps: [{ ...three[0]!, interactive: false }, three[1]!] });
   await settled(page, "#create");
