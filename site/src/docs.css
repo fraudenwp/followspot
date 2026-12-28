@@ -31,6 +31,13 @@ dt, dd { margin: 0; padding: 12px 0; border-top: 1px solid var(--line); }
 dt { padding-right: 24px; max-width: 190px; }
 dt:first-child, dt:first-child + dd { border: 0; }
 dl code { background: none !important; padding: 0 !important; font-weight: 600; }
+.wide { margin: 18px 0 0; overflow-x: auto; border-radius: 18px; background: var(--panel); padding: 8px 22px; }
+table { width: 100%; min-width: 700px; border-collapse: collapse; font-size: 15px; line-height: 1.4; }
+th, td { padding: 12px 18px 12px 0; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+td:first-child { width: 24%; font-weight: 600; }
+td:nth-child(2) { font-weight: 600; }
+tr:last-child td { border: 0; }
+.wide code { padding: 0; background: none; font-size: 0.82em; }
 
 @media (max-width: 860px) {
   body { display: block; }

@@ -50,23 +50,24 @@ test("the light on the headline moves by itself, follows the mouse and makes way
 });
 
 test("the show plays itself, and the user can take it and give it back", async ({ page }) => {
-  test.setTimeout(60_000);
+  // The hand moves by frames, and WebKit on the GitHub machines draws few of them.
+  test.setTimeout(120_000);
   const errors: string[] = [];
   page.on("pageerror", (e) => errors.push(e.message));
   await page.goto("http://localhost:5401/");
   await page.locator("#play").click();
   await expect(page.locator(".usher")).toContainText("Playing by itself");
-  await expect(page.locator("#fader-2 output")).toHaveText("100", { timeout: 10_000 });
+  await expect(page.locator("#fader-2 output")).toHaveText("100", { timeout: 40_000 });
   await expect(page.locator("#fs-title").last()).toHaveText("It types");
   await page.mouse.move(300, 300);
   await page.mouse.move(500, 400, { steps: 8 });
   await expect(page.locator(".usher")).toContainText("You have it now");
   await page.getByRole("button", { name: "Let it play on" }).click();
   await expect(page.locator(".usher")).toContainText("Playing by itself");
-  await expect(page.locator("#cue-new")).toContainText("Everyone on stage", { timeout: 10_000 });
-  await expect(page.locator(".stage span")).toHaveText("Cue 6. Everyone on stage", { timeout: 15_000 });
-  await expect(page.locator("#play")).toHaveCSS("background-color", "rgb(232, 69, 127)", { timeout: 15_000 });
-  await expect(page.locator(".fs-root")).toHaveCount(0, { timeout: 15_000 });
+  await expect(page.locator("#cue-new")).toContainText("Everyone on stage", { timeout: 40_000 });
+  await expect(page.locator(".stage span")).toHaveText("Cue 6. Everyone on stage", { timeout: 40_000 });
+  await expect(page.locator("#play")).toHaveCSS("background-color", "rgb(232, 69, 127)", { timeout: 40_000 });
+  await expect(page.locator(".fs-root")).toHaveCount(0, { timeout: 40_000 });
   await expect(page.locator(".usher")).toBeHidden();
   expect(errors).toEqual([]);
 });
@@ -188,8 +189,41 @@ for (const name of ["Joyride", "Shepherd"]) {
 
 test("links from the README and the other guides to the guide exist", async ({ page }) => {
   await page.goto("http://localhost:5401/docs/");
-  const text = ["README.md", "docs/from-joyride.md", "docs/from-shepherd.md"].map((f) => readFileSync(f, "utf8")).join();
+  const text = ["README.md", "docs/comparison.md", "docs/from-joyride.md", "docs/from-shepherd.md"].map((f) => readFileSync(f, "utf8")).join();
   const ids = [...text.matchAll(/\/docs\/#([\w-]+)/g)].map((m) => m[1]!);
   expect(ids.length).toBeGreaterThan(5);
   for (const id of ids) await expect(page.locator(`h2#${id}`)).toHaveCount(1);
+});
+
+test.describe("without JavaScript", () => {
+  test.use({ javaScriptEnabled: false });
+  test("the home page can be read", async ({ page }) => {
+    await page.goto("http://localhost:5401/");
+    await expect(page.locator("h1")).toHaveText("Product tours that play themselves");
+    await expect(page.locator("h2")).toHaveCount(5);
+    await expect(page.locator(".install code")).toHaveText("npm install followspot");
+  });
+});
+
+test("the comparison fits on a phone", async ({ page }) => {
+  await page.goto("http://localhost:5401/docs/comparison/");
+  await expect(page.locator("table")).toHaveCount(2);
+  await page.setViewportSize({ width: 360, height: 740 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
+test("every address in llms.txt and the sitemap exists", async ({ request }) => {
+  const read = async (path: string) => {
+    const answer = await request.get(`http://localhost:5401/${path}`);
+    expect(answer.ok()).toBe(true);
+    return answer.text();
+  };
+  const own = [...`${await read("llms.txt")} ${await read("sitemap.xml")}`.matchAll(/https:\/\/followspot\.omeryahyadiri\.com\/([^)<\s]*)/g)].map((m) => m[1]!);
+  expect(own.length).toBeGreaterThan(9);
+  // An unknown address gets the home page from the preview server, so look at the text as well.
+  const home = await read("");
+  for (const path of new Set(own)) if (path) expect(await read(path), path).not.toBe(home);
+  expect(await read("robots.txt")).toContain("sitemap.xml");
+  const all = await read("llms-full.txt");
+  for (const title of ["# Guide", "# Compared with other libraries", "# Moving from React Joyride", "# Moving from Shepherd.js"]) expect(all).toContain(title);
 });

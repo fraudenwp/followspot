@@ -59,7 +59,9 @@ For [Vue](https://followspot.omeryahyadiri.com/docs/#vue) import from `followspo
 - Can [leave the page bright](https://followspot.omeryahyadiri.com/docs/#without-the-dark) and usable, for tips that should not stop anyone.
 - Comes with [devtools](https://followspot.omeryahyadiri.com/docs/#devtools) that find steps whose target is gone.
 
-All options are in the [guide](https://followspot.omeryahyadiri.com/docs/). There are also pages on moving from [React Joyride](https://followspot.omeryahyadiri.com/docs/from-joyride/) and [Shepherd.js](https://followspot.omeryahyadiri.com/docs/from-shepherd/).
+All options are in the [guide](https://followspot.omeryahyadiri.com/docs/). There are also pages on moving from [React Joyride](https://followspot.omeryahyadiri.com/docs/from-joyride/) and [Shepherd.js](https://followspot.omeryahyadiri.com/docs/from-shepherd/), and an honest [comparison](https://followspot.omeryahyadiri.com/docs/comparison/) with both of them, driver.js and Intro.js.
+
+The docs also come with the package, in `node_modules/followspot/docs`, and there is an [llms.txt](https://followspot.omeryahyadiri.com/llms.txt) for coding agents.
 
 ## Development
 

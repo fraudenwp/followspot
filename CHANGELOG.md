@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.2
+
+- The docs come with the package, in `node_modules/followspot/docs`.
+- A [comparison](https://followspot.omeryahyadiri.com/docs/comparison/) with React Joyride, Shepherd.js, driver.js and Intro.js.
+- The site can be read without JavaScript, and has an [llms.txt](https://followspot.omeryahyadiri.com/llms.txt) for coding agents.
+
 ## 0.14.1
 
 - The hand no longer jumps towards the corner of the screen while it presses or drags.

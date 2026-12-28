@@ -1,0 +1,58 @@
+# followspot
+
+> A product tour library for React 18+, Next.js, Vue 3, Svelte 5 and plain JavaScript. Tours can play themselves: a camera flies through the real page while a hand clicks the real buttons and types in the real fields, until the user takes over. MIT, written in TypeScript, no runtime dependencies.
+
+Use it for onboarding tours, feature announcements, hints, onboarding checklists and live demos inside a web app. It runs in the browser and needs no account or server. It is below 1.0, so the API may still change.
+
+Install with `npm install followspot`. The stylesheet has to be imported too.
+
+```tsx
+import { TourProvider, useTour } from "followspot";
+import "followspot/styles.css";
+
+const steps = [
+  { target: "#create", title: "Start here", content: "Add your first shipment.", advanceOn: "click" },
+  { target: "#reports", title: "Weekly reports", content: "Sent every Monday." },
+];
+
+function Help() {
+  const { start, play } = useTour();
+  return (
+    <>
+      <button onClick={start}>Take the tour</button>
+      <button onClick={play}>Show me</button>
+    </>
+  );
+}
+
+export function App() {
+  return (
+    <TourProvider steps={steps} camera>
+      <Help />
+    </TourProvider>
+  );
+}
+```
+
+- `followspot` is for React, `followspot/vue` for Vue, `followspot/svelte` for Svelte, `followspot/core` for no framework, `followspot/devtools` for development.
+- `start` runs a normal tour. `play` runs the same steps with the hand.
+- In the Next.js App Router the provider goes in a file with `"use client"`.
+- `target` is a CSS selector. Leave it out for a card in the middle of the screen.
+- The clicks of `play` are real, so leave out steps that pay, send or delete.
+
+## Docs
+
+- [Guide](https://followspot.omeryahyadiri.com/docs/guide.md): setup for each framework and every option of steps, provider and `useTour`
+- [Comparison](https://followspot.omeryahyadiri.com/docs/comparison.md): followspot next to React Joyride, Shepherd.js, driver.js and Intro.js, and when to pick which
+- [Moving from React Joyride](https://followspot.omeryahyadiri.com/docs/from-joyride.md): each option and what it is called here
+- [Moving from Shepherd.js](https://followspot.omeryahyadiri.com/docs/from-shepherd.md): each option and what it is called here
+- [Everything in one file](https://followspot.omeryahyadiri.com/llms-full.txt)
+
+The same files are in the npm package, in `node_modules/followspot/docs`.
+
+## Optional
+
+- [Source](https://github.com/fraudenwp/followspot)
+- [Changelog](https://github.com/fraudenwp/followspot/blob/main/CHANGELOG.md)
+- [Example apps](https://github.com/fraudenwp/followspot/tree/main/examples) for Next.js, Vite, Vue and Svelte
+- [Demo](https://followspot.omeryahyadiri.com/)

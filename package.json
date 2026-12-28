@@ -1,6 +1,6 @@
 {
   "name": "followspot",
-  "version": "0.14.1",
+  "version": "0.14.2",
   "description": "Product tours that play themselves. A camera and a hand that clicks and types, for React, Vue, Svelte and plain JavaScript.",
   "keywords": [
     "product tour",
@@ -26,7 +26,8 @@
     "*.css"
   ],
   "files": [
-    "dist"
+    "dist",
+    "docs"
   ],
   "exports": {
     ".": {

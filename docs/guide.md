@@ -1,6 +1,6 @@
 # Guide
 
-How to set followspot up, and everything it can do. The [demo](https://followspot.omeryahyadiri.com/) shows most of it running. If you use another library now, see [moving from React Joyride](https://followspot.omeryahyadiri.com/docs/from-joyride/) or [from Shepherd.js](https://followspot.omeryahyadiri.com/docs/from-shepherd/).
+How to set followspot up, and everything it can do. The [demo](https://followspot.omeryahyadiri.com/) shows most of it running. If you use another library now, see [moving from React Joyride](https://followspot.omeryahyadiri.com/docs/from-joyride/) or [from Shepherd.js](https://followspot.omeryahyadiri.com/docs/from-shepherd/). Still choosing? Here is [how it compares](https://followspot.omeryahyadiri.com/docs/comparison/).
 
 ## Getting started
 
