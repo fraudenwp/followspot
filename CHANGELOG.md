@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.4
 
 - With `camera`, the light no longer lands beside its target on pages that do not scroll, in browsers whose scrollbars take up space.
 
