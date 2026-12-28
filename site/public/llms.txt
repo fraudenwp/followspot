@@ -42,7 +42,10 @@ export function App() {
 
 ## Docs
 
-- [Guide](https://followspot.omeryahyadiri.com/docs/guide.md): setup for each framework and every option of steps, provider and `useTour`
+- [Guide](https://followspot.omeryahyadiri.com/docs/guide.md): setup for React and every option of steps, provider and `useTour`
+- [Next.js](https://followspot.omeryahyadiri.com/docs/nextjs.md): the files for the App Router, steps on several pages, `basePath`
+- [Vue](https://followspot.omeryahyadiri.com/docs/vue.md): provider, composable and what differs from React
+- [Svelte](https://followspot.omeryahyadiri.com/docs/svelte.md): the tour as a store, SvelteKit and what differs from React
 - [Comparison](https://followspot.omeryahyadiri.com/docs/comparison.md): followspot next to React Joyride, Shepherd.js, driver.js and Intro.js, and when to pick which
 - [Moving from React Joyride](https://followspot.omeryahyadiri.com/docs/from-joyride.md): each option and what it is called here
 - [Moving from Shepherd.js](https://followspot.omeryahyadiri.com/docs/from-shepherd.md): each option and what it is called here

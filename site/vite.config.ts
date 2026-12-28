@@ -8,6 +8,40 @@ import { defineConfig, runnerImport, type Plugin } from "vite";
 
 const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
 
+const site = "https://followspot.omeryahyadiri.com/";
+/** The pages of the guide by their file in docs, and what links to them say. */
+const pages: Record<string, string> = {
+  guide: "Guide for React",
+  nextjs: "Next.js",
+  vue: "Vue",
+  svelte: "Svelte",
+  comparison: "Compared with other libraries",
+  "from-joyride": "Moving from React Joyride",
+  "from-shepherd": "Moving from Shepherd.js",
+};
+const folder = (name: string) => (name === "guide" ? "docs/" : `docs/${name}/`);
+
+/** What search engines and link previews want to know, from the title and description that are there. */
+const about = (html: string, name: string) => {
+  const title = html.match(/<title>(.+?)<\/title>/)![1]!;
+  const description = html.match(/name="description" content="(.+?)"/)![1]!;
+  const trail = [["followspot", ""], ["Guide", "docs/"], ...(name === "guide" ? [] : [[pages[name]!, folder(name)]])];
+  const crumbs = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: trail.map(([name, path], i) => ({ "@type": "ListItem", position: i + 1, name, item: site + path })),
+  };
+  return `<meta property="og:type" content="article" />
+    <meta property="og:site_name" content="followspot" />
+    <meta property="og:title" content="${title}" />
+    <meta property="og:description" content="${description}" />
+    <meta property="og:url" content="${site}${folder(name)}" />
+    <meta property="og:image" content="${site}og.png" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json">${JSON.stringify(crumbs)}</script>
+  </head>`;
+};
+
 // Writes a guide from docs into its page at build time, so that page needs no script.
 const guide: Plugin = {
   name: "guide",
@@ -43,7 +77,13 @@ const guide: Plugin = {
       },
     });
     const body = await marked.parse(readFileSync(file(`../docs/${name}.md`), "utf8"));
-    return html.replace(mark, () => body).replace("<!--toc-->", () => toc.join(""));
+    const up = name === "guide" ? "../" : "../../";
+    const others = Object.keys(pages).filter((other) => other !== name).map((other) => `<a href="${up}${folder(other)}">${pages[other]}</a>`);
+    return html
+      .replace("</head>", () => about(html, name!))
+      .replace(mark, () => body)
+      .replace("<!--toc-->", () => toc.join(""))
+      .replace("</main>", () => `</main>\n    <footer>${others.join("")}</footer>`);
   },
 };
 
@@ -75,5 +115,5 @@ export default defineConfig({
   // Relative paths, so the build works on a subpath such as GitHub Pages.
   base: "./",
   plugins: [guide, prerender, plain],
-  build: { rolldownOptions: { input: ["index.html", "docs/index.html", "docs/comparison/index.html", "docs/from-joyride/index.html", "docs/from-shepherd/index.html"].map(file) } },
+  build: { rolldownOptions: { input: ["index.html", ...Object.keys(pages).map((name) => `${folder(name)}index.html`)].map(file) } },
 });

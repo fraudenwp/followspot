@@ -42,7 +42,7 @@ export function App() {
 
 With `onClick={start}` the tour grows out of the button and returns to it at the end. Arrow keys move between steps, Escape closes, and on a phone the card can be swiped.
 
-For [Vue](https://followspot.omeryahyadiri.com/docs/#vue) import from `followspot/vue`, for [Svelte](https://followspot.omeryahyadiri.com/docs/#svelte) from `followspot/svelte`, and [without a framework](https://followspot.omeryahyadiri.com/docs/#without-a-framework) from `followspot/core`.
+For [Vue](https://followspot.omeryahyadiri.com/docs/vue/) import from `followspot/vue`, for [Svelte](https://followspot.omeryahyadiri.com/docs/svelte/) from `followspot/svelte`, and [without a framework](https://followspot.omeryahyadiri.com/docs/#without-a-framework) from `followspot/core`.
 
 ## What it does
 

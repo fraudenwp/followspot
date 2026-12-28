@@ -46,7 +46,7 @@ const tour = createTour({
 tour.start();
 ```
 
-Pass the button that was clicked, `tour.start(button)`, and the light grows out of it. In [React](https://followspot.omeryahyadiri.com/docs/#getting-started), [Vue](https://followspot.omeryahyadiri.com/docs/#vue) and [Svelte](https://followspot.omeryahyadiri.com/docs/#svelte) the text can be a component.
+Pass the button that was clicked, `tour.start(button)`, and the light grows out of it. In [React](https://followspot.omeryahyadiri.com/docs/#getting-started), [Vue](https://followspot.omeryahyadiri.com/docs/vue/) and [Svelte](https://followspot.omeryahyadiri.com/docs/svelte/) the text can be a component.
 
 `title` and `content` are plain text in `followspot/core`, while Shepherd reads them as HTML. For links, pictures or bold text pass a `render` function, or use one of the framework versions.
 

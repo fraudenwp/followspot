@@ -37,6 +37,7 @@ th, td { padding: 12px 18px 12px 0; border-bottom: 1px solid var(--line); text-a
 td:first-child { width: 24%; font-weight: 600; }
 td:nth-child(2) { font-weight: 600; }
 tr:last-child td { border: 0; }
+footer { grid-column: 2; display: flex; flex-wrap: wrap; gap: 8px 26px; margin-top: 96px; padding-top: 26px; border-top: 1px solid var(--line); font-size: 15px; }
 .wide code { padding: 0; background: none; font-size: 0.82em; }
 
 @media (max-width: 860px) {

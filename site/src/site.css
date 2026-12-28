@@ -106,7 +106,7 @@ button { font: inherit; color: inherit; cursor: pointer; border: 0; background: 
 .install .copy { background: var(--ink); color: #fff; min-width: 78px; }
 code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 pre { margin: 0; padding: 26px; overflow-x: auto; border-radius: 18px; background: var(--ink); color: #dcd9ff; font-size: 14px; line-height: 1.65; }
-footer { display: flex; gap: 26px; padding: clamp(70px, 9vw, 120px) 0 40px; font-size: 15px; }
+footer { display: flex; flex-wrap: wrap; gap: 12px 26px; padding: clamp(70px, 9vw, 120px) 0 40px; font-size: 15px; }
 footer span { margin-right: auto; }
 
 @media (max-width: 960px) {
@@ -115,6 +115,6 @@ footer span { margin-right: auto; }
 }
 @media (max-width: 620px) {
   .console { grid-template-columns: minmax(0, 1fr); padding: 14px; } .ways, .cta, .second { width: 100%; }
-  .fader input { min-height: 170px; } footer { flex-wrap: wrap; }
+  .fader input { min-height: 170px; }
 }
 @media (prefers-reduced-motion: reduce) { .usher { display: none; } * { transition: none !important; } }

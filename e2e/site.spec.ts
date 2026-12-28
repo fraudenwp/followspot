@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { expect, test } from "@playwright/test";
 
 test("the site tours itself", async ({ page }) => {
@@ -160,7 +160,7 @@ test("opening the dialog by hand moves the tour on, too", async ({ page }) => {
 test("the guide has every section, and its links lead somewhere", async ({ page }) => {
   await page.goto("http://localhost:5401/");
   await page.locator(".hero").getByRole("link", { name: "Guide" }).click();
-  await expect(page).toHaveTitle("followspot guide");
+  await expect(page).toHaveTitle("React product tour guide | followspot");
   await expect(page.locator("nav a")).toHaveCount(await page.locator("h2").count());
   await expect(page.locator("dt", { hasText: "advanceOn" })).toBeVisible();
   await expect(page.locator("pre.shiki").first()).toBeVisible();
@@ -183,13 +183,13 @@ for (const name of ["Joyride", "Shepherd"]) {
     await page.setViewportSize({ width: 360, height: 740 });
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
     await page.getByRole("link", { name: "Guide", exact: true }).click();
-    await expect(page).toHaveTitle("followspot guide");
+    await expect(page).toHaveTitle("React product tour guide | followspot");
   });
 }
 
 test("links from the README and the other guides to the guide exist", async ({ page }) => {
   await page.goto("http://localhost:5401/docs/");
-  const text = ["README.md", "docs/comparison.md", "docs/from-joyride.md", "docs/from-shepherd.md"].map((f) => readFileSync(f, "utf8")).join();
+  const text = ["README.md", "docs/comparison.md", "docs/from-joyride.md", "docs/from-shepherd.md", "docs/nextjs.md", "docs/vue.md", "docs/svelte.md"].map((f) => readFileSync(f, "utf8")).join();
   const ids = [...text.matchAll(/\/docs\/#([\w-]+)/g)].map((m) => m[1]!);
   expect(ids.length).toBeGreaterThan(5);
   for (const id of ids) await expect(page.locator(`h2#${id}`)).toHaveCount(1);
@@ -212,6 +212,31 @@ test("the comparison fits on a phone", async ({ page }) => {
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
 });
 
+test("search engines get what they need from every page", async ({ page, request }) => {
+  const sitemap = await (await request.get("http://localhost:5401/sitemap.xml")).text();
+  const all = [...sitemap.matchAll(/<loc>(.+?)<\/loc>/g)].map((m) => m[1]!);
+  const pages = readdirSync("docs").map((f) => (f === "guide.md" ? "" : `${f.slice(0, -3)}/`));
+  expect(all.map((url) => new URL(url).pathname).sort()).toEqual(["/", ...pages.map((path) => `/docs/${path}`)].sort());
+  const titles = new Set<string>();
+  await page.setViewportSize({ width: 360, height: 740 });
+  for (const url of all) {
+    await page.goto(`http://localhost:5401${new URL(url).pathname}`);
+    const attr = (selector: string, name = "content") => page.locator(selector).getAttribute(name);
+    titles.add(await page.title());
+    expect((await page.title()).length, url).toBeLessThan(65);
+    expect((await attr("meta[name=description]"))!.length, url).toBeLessThan(165);
+    expect(await attr("link[rel=canonical]", "href")).toBe(url);
+    expect(await attr("meta[property='og:url']")).toBe(url);
+    await expect(page.locator("h1")).toHaveCount(1);
+    for (const text of await page.locator("script[type='application/ld+json']").allTextContents()) JSON.parse(text);
+    // The guides for each framework are one click away from everywhere.
+    const links = await page.locator("a").evaluateAll((list) => list.map((a) => new URL((a as HTMLAnchorElement).href).pathname));
+    for (const path of ["nextjs/", "vue/", "svelte/", "comparison/"]) if (!url.endsWith(path)) expect(links, url).toContain(`/docs/${path}`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth), url).toBe(360);
+  }
+  expect(titles.size).toBe(all.length);
+});
+
 test("every address in llms.txt and the sitemap exists", async ({ request }) => {
   const read = async (path: string) => {
     const answer = await request.get(`http://localhost:5401/${path}`);
@@ -225,5 +250,5 @@ test("every address in llms.txt and the sitemap exists", async ({ request }) => 
   for (const path of new Set(own)) if (path) expect(await read(path), path).not.toBe(home);
   expect(await read("robots.txt")).toContain("sitemap.xml");
   const all = await read("llms-full.txt");
-  for (const title of ["# Guide", "# Compared with other libraries", "# Moving from React Joyride", "# Moving from Shepherd.js"]) expect(all).toContain(title);
+  for (const title of ["# Product tour guide", "# Product tours in Next.js", "# Product tours in Vue", "# Product tours in Svelte", "# Compared with other libraries", "# Moving from React Joyride", "# Moving from Shepherd.js"]) expect(all).toContain(title);
 });

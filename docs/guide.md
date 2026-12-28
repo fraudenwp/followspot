@@ -1,6 +1,6 @@
-# Guide
+# Product tour guide
 
-How to set followspot up, and everything it can do. The [demo](https://followspot.omeryahyadiri.com/) shows most of it running. If you use another library now, see [moving from React Joyride](https://followspot.omeryahyadiri.com/docs/from-joyride/) or [from Shepherd.js](https://followspot.omeryahyadiri.com/docs/from-shepherd/). Still choosing? Here is [how it compares](https://followspot.omeryahyadiri.com/docs/comparison/).
+How to add a tour to a React app with followspot, and everything it can do. The [demo](https://followspot.omeryahyadiri.com/) shows most of it running. If you use another library now, see [moving from React Joyride](https://followspot.omeryahyadiri.com/docs/from-joyride/) or [from Shepherd.js](https://followspot.omeryahyadiri.com/docs/from-shepherd/). Still choosing? Here is [how it compares](https://followspot.omeryahyadiri.com/docs/comparison/).
 
 ## Getting started
 
@@ -36,95 +36,15 @@ export function App() {
 
 With `onClick={start}` the tour grows out of the button and returns to it at the end. Arrow keys move between steps, Escape closes, and on a phone the card can be swiped.
 
+In the Next.js App Router the provider goes in a client component. The page about [product tours in Next.js](https://followspot.omeryahyadiri.com/docs/nextjs/) has the files.
+
 ## Vue
 
-The guide shows React, and everything in it works the same way from `followspot/vue`. It needs Vue 3.3 or newer.
-
-```vue
-<script setup>
-import { TourProvider } from "followspot/vue";
-import "followspot/styles.css";
-import { useRouter } from "vue-router";
-import Help from "./Help.vue";
-
-const router = useRouter();
-const steps = [
-  { target: "#create", title: "Start here", content: "Add your first shipment." },
-  { route: "/reports", target: "#weekly", title: "Weekly report", content: "Sent every Monday." },
-];
-</script>
-
-<template>
-  <TourProvider :steps="steps" :navigate="router.push" remember @end="(result) => console.log(result.reason)">
-    <Help />
-    <RouterView />
-  </TourProvider>
-</template>
-```
-
-```vue
-<script setup>
-import { useTour } from "followspot/vue";
-
-const { start, active } = useTour();
-</script>
-
-<template>
-  <button @click="start">Take the tour</button>
-</template>
-```
-
-What differs from React:
-
-- `active`, `index`, `total`, `isFirst`, `isLast`, `tour` and `seen` are refs.
-- `title` and `content` are text or a render function: `content: () => h("b", "Monday")`.
-- For a card of your own use the `card` slot: `<template #card="{ step, next, prev }">`.
-- `onEnd`, `onStepChange` and `onMissing` are also available as `@end`, `@step-change` and `@missing`.
-
-There is a working app in [examples/vue](https://github.com/fraudenwp/followspot/tree/main/examples/vue).
+The guide shows React, and nearly everything in it works the same way from `followspot/vue`. Setup, router and the few differences are on the page about [product tours in Vue](https://followspot.omeryahyadiri.com/docs/vue/).
 
 ## Svelte
 
-The same tours from `followspot/svelte`, for Svelte 5. There is no provider. Create the tour in a file of its own and import it where you need it.
-
-```js
-// tour.js
-import { createTour } from "followspot/svelte";
-
-export const tour = createTour({
-  steps: [
-    { target: "#create", title: "Start here", content: "Add your first shipment." },
-    { target: "#reports", title: "Weekly report", content: "Sent every Monday." },
-  ],
-  remember: true,
-});
-```
-
-```svelte
-<script>
-  import { onMount } from "svelte";
-  import "followspot/styles.css";
-  import { tour } from "./tour.js";
-
-  onMount(() => {
-    tour.resume();
-    return tour.destroy;
-  });
-</script>
-
-<button onclick={tour.start}>{$tour.active ? "Tour running" : "Take the tour"}</button>
-```
-
-`createTour` takes the [provider props](#provider-props) as options, except `autoStart`, which is a method here. What differs from React:
-
-- The tour is also a store: `$tour.active`, `$tour.index`, `$tour.tour`, `$tour.isFirst`, `$tour.isLast` and `$tour.seen`.
-- `title` and `content` are text or a component. Components do not get props or context.
-- `card` is a component that gets `step`, `tour`, `index`, `total`, `isFirst` and `isLast`.
-- In `onMount` call `tour.resume()` to go on after a reload, `tour.autoStart()` to do that and start new users as well, and `tour.showHints()` for the dots.
-- To start a named tour: `tour.start(event, undefined, "billing")`.
-- There is no checklist. `$tour.seen.billing === "done"` tells you what to tick.
-
-In SvelteKit put the `onMount` in the root layout and pass `navigate: goto`. There is a working app in [examples/svelte](https://github.com/fraudenwp/followspot/tree/main/examples/svelte).
+Use `createTour` from `followspot/svelte`, for Svelte 5 and SvelteKit. See [product tours in Svelte](https://followspot.omeryahyadiri.com/docs/svelte/).
 
 ## Without a framework
 

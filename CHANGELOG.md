@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- The docs have pages of their own for [Next.js](https://followspot.omeryahyadiri.com/docs/nextjs/), [Vue](https://followspot.omeryahyadiri.com/docs/vue/) and [Svelte](https://followspot.omeryahyadiri.com/docs/svelte/).
+
 ## 0.14.5
 
 - While the light splits for `also`, and wherever lights overlap, they share one outline. Their rings used to cross each other for a few frames, with a flash in the first one.

@@ -87,6 +87,9 @@ export function App() {
         <span>MIT licensed</span>
         <a href="https://github.com/fraudenwp/followspot">GitHub</a>
         <a href="./docs/">Guide</a>
+        <a href="./docs/nextjs/">Next.js</a>
+        <a href="./docs/vue/">Vue</a>
+        <a href="./docs/svelte/">Svelte</a>
         <a href="./docs/comparison/">Compared with other libraries</a>
       </footer>
     </TourProvider>
