@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.14.5
 
 - While the light splits for `also`, and wherever lights overlap, they share one outline. Their rings used to cross each other for a few frames, with a flash in the first one.
 
