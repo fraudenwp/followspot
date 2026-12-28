@@ -33,9 +33,12 @@ test("the light splits to reach more elements and closes up again", async ({ pag
   });
   await settled(page, "#create");
   const born = await page.evaluate(async () => {
+    // Slowly, or a single late frame already carries the lights apart.
+    window.tour.speed = 0.2;
     window.tour.next();
     await new Promise(requestAnimationFrame);
     const [a, b] = [...document.querySelectorAll(".fs-ring")].map((n) => n.getBoundingClientRect());
+    window.tour.speed = 1;
     return Math.hypot(a!.x - b!.x, a!.y - b!.y);
   });
   expect(born).toBeLessThan(60);
