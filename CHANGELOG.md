@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.14.1
+
+- The hand no longer jumps towards the corner of the screen while it presses or drags.
+- The site has moved to [followspot.omeryahyadiri.com](https://followspot.omeryahyadiri.com/).
+
 ## 0.14.0
 
 - Tours can play themselves. `play()` starts a hand that presses your buttons, fills in your fields and drags your sliders. The first move of the mouse, key or touch gives the tour to the user, and `play()` hands it back.
