@@ -46,7 +46,7 @@ const tour = createTour({
 tour.start();
 ```
 
-Pass the button that was clicked, `tour.start(button)`, and the light grows out of it. In [React](https://fraudenwp.github.io/followspot/docs/#getting-started), [Vue](https://fraudenwp.github.io/followspot/docs/#vue) and [Svelte](https://fraudenwp.github.io/followspot/docs/#svelte) the text can be a component.
+Pass the button that was clicked, `tour.start(button)`, and the light grows out of it. In [React](https://followspot.omeryahyadiri.com/docs/#getting-started), [Vue](https://followspot.omeryahyadiri.com/docs/#vue) and [Svelte](https://followspot.omeryahyadiri.com/docs/#svelte) the text can be a component.
 
 `title` and `content` are plain text in `followspot/core`, while Shepherd reads them as HTML. For links, pictures or bold text pass a `render` function, or use one of the framework versions.
 
@@ -69,7 +69,7 @@ Pass the button that was clicked, `tour.start(button)`, and the light grows out 
 | `buttons` with an `action` of their own | `choices: [{ label, to, onChoose }]` |
 | A button that is `disabled` until something is done | `require`, a function that returns `true` or a message |
 | `cancelIcon` | On by default. `closable: false` takes it away. |
-| `classes`, `arrow` | [CSS variables](https://fraudenwp.github.io/followspot/docs/#styling). There is no arrow, since the light shows what the card is about. |
+| `classes`, `arrow` | [CSS variables](https://followspot.omeryahyadiri.com/docs/#styling). There is no arrow, since the light shows what the card is about. |
 
 ## The tour itself
 
@@ -90,4 +90,4 @@ Pass the button that was clicked, `tour.start(button)`, and the light grows out 
 
 - Buttons, unless they do something special.
 - Code that shows a tour only once. Use `remember: true` and `tour.autoStart()`.
-- Code that goes on with the tour on the next page. Give the steps a `route`, see [Tours across pages](https://fraudenwp.github.io/followspot/docs/#tours-across-pages).
+- Code that goes on with the tour on the next page. Give the steps a `route`, see [Tours across pages](https://followspot.omeryahyadiri.com/docs/#tours-across-pages).

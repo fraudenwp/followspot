@@ -138,6 +138,21 @@ test("play clicks and types through the tour", async ({ page }) => {
   expect(await page.evaluate(() => [window.tour.state.seen.default, window.tour.state.playing])).toEqual(["done", false]);
 });
 
+test("the hand stays where it is while it presses", async ({ page }) => {
+  await page.evaluate(() => window.tour.play());
+  await page.waitForFunction(() => document.querySelector<SVGElement>(".fs-hand svg")?.style.transform);
+  const shift = await page.evaluate(() => {
+    const hand = document.querySelector(".fs-hand")!;
+    hand.querySelectorAll<SVGElement>("svg, path").forEach((n) => { n.style.transition = "none"; });
+    const tip = () => hand.querySelector("path")!.getBoundingClientRect();
+    const up = tip();
+    hand.classList.add("fs-down");
+    const down = tip();
+    return Math.hypot(up.left - down.left, up.top - down.top);
+  });
+  expect(shift).toBeLessThan(4);
+});
+
 test("the user takes over, and can hand it back", async ({ page, isMobile }) => {
   await page.goto("/film.html");
   await page.locator("#play").click();

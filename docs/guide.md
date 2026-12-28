@@ -1,6 +1,6 @@
 # Guide
 
-How to set followspot up, and everything it can do. The [demo](https://fraudenwp.github.io/followspot/) shows most of it running. If you use another library now, see [moving from React Joyride](https://fraudenwp.github.io/followspot/docs/from-joyride/) or [from Shepherd.js](https://fraudenwp.github.io/followspot/docs/from-shepherd/).
+How to set followspot up, and everything it can do. The [demo](https://followspot.omeryahyadiri.com/) shows most of it running. If you use another library now, see [moving from React Joyride](https://followspot.omeryahyadiri.com/docs/from-joyride/) or [from Shepherd.js](https://followspot.omeryahyadiri.com/docs/from-shepherd/).
 
 ## Getting started
 

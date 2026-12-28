@@ -1,8 +1,8 @@
 # followspot
 
-[![The camera flies over a lighting desk while a hand pulls a fader, types a cue, adds it to the list and presses GO. The page changes colour on the way, and the tour ends in confetti](.github/demo.gif)](https://fraudenwp.github.io/followspot/)
+[![The camera flies over a lighting desk while a hand pulls a fader, types a cue, adds it to the list and presses GO. The page changes colour on the way, and the tour ends in confetti](.github/demo.gif)](https://followspot.omeryahyadiri.com/)
 
-**[Try the demo](https://fraudenwp.github.io/followspot/)** or **[read the guide](https://fraudenwp.github.io/followspot/docs/)**
+**[Try the demo](https://followspot.omeryahyadiri.com/)** or **[read the guide](https://followspot.omeryahyadiri.com/docs/)**
 
 Product tours that play themselves. A camera flies through your real page while a hand clicks and types, and as soon as the user touches the mouse the tour is theirs. A followspot is the stage light that tracks a performer: one light travels from element to element, changes shape on the way, and scrolls the page with it.
 
@@ -42,24 +42,24 @@ export function App() {
 
 With `onClick={start}` the tour grows out of the button and returns to it at the end. Arrow keys move between steps, Escape closes, and on a phone the card can be swiped.
 
-For [Vue](https://fraudenwp.github.io/followspot/docs/#vue) import from `followspot/vue`, for [Svelte](https://fraudenwp.github.io/followspot/docs/#svelte) from `followspot/svelte`, and [without a framework](https://fraudenwp.github.io/followspot/docs/#without-a-framework) from `followspot/core`.
+For [Vue](https://followspot.omeryahyadiri.com/docs/#vue) import from `followspot/vue`, for [Svelte](https://followspot.omeryahyadiri.com/docs/#svelte) from `followspot/svelte`, and [without a framework](https://followspot.omeryahyadiri.com/docs/#without-a-framework) from `followspot/core`.
 
 ## What it does
 
-- [Plays itself](https://fraudenwp.github.io/followspot/docs/#a-tour-that-plays-itself): a hand presses your real buttons and fills in your real fields, until the user takes over.
-- [Films the page](https://fraudenwp.github.io/followspot/docs/#camera): the camera zooms in on what is lit and flies to the next step.
-- [Goes from page to page](https://fraudenwp.github.io/followspot/docs/#tours-across-pages) with your router, and waits for things that load late.
-- [Lets the user do the step](https://fraudenwp.github.io/followspot/docs/#letting-the-user-do-it): a click on the real button moves the tour on, and a menu that opens gets lit too.
-- [Asks a question](https://fraudenwp.github.io/followspot/docs/#different-paths) and takes a different path for each answer.
-- [Remembers who has seen what](https://fraudenwp.github.io/followspot/docs/#showing-a-tour-once), in the browser or in your own database, and goes on after a reload.
-- Has [hints](https://fraudenwp.github.io/followspot/docs/#hints), a [checklist](https://fraudenwp.github.io/followspot/docs/#checklist) and a [single highlight](https://fraudenwp.github.io/followspot/docs/#a-single-highlight) for when a tour is too much.
-- Lights several things at once, comes down as a [beam, or ends in confetti](https://fraudenwp.github.io/followspot/docs/#motion-and-effects).
-- Follows your [colours and dark theme](https://fraudenwp.github.io/followspot/docs/#styling), or draws a card you made yourself.
+- [Plays itself](https://followspot.omeryahyadiri.com/docs/#a-tour-that-plays-itself): a hand presses your real buttons and fills in your real fields, until the user takes over.
+- [Films the page](https://followspot.omeryahyadiri.com/docs/#camera): the camera zooms in on what is lit and flies to the next step.
+- [Goes from page to page](https://followspot.omeryahyadiri.com/docs/#tours-across-pages) with your router, and waits for things that load late.
+- [Lets the user do the step](https://followspot.omeryahyadiri.com/docs/#letting-the-user-do-it): a click on the real button moves the tour on, and a menu that opens gets lit too.
+- [Asks a question](https://followspot.omeryahyadiri.com/docs/#different-paths) and takes a different path for each answer.
+- [Remembers who has seen what](https://followspot.omeryahyadiri.com/docs/#showing-a-tour-once), in the browser or in your own database, and goes on after a reload.
+- Has [hints](https://followspot.omeryahyadiri.com/docs/#hints), a [checklist](https://followspot.omeryahyadiri.com/docs/#checklist) and a [single highlight](https://followspot.omeryahyadiri.com/docs/#a-single-highlight) for when a tour is too much.
+- Lights several things at once, comes down as a [beam, or ends in confetti](https://followspot.omeryahyadiri.com/docs/#motion-and-effects).
+- Follows your [colours and dark theme](https://followspot.omeryahyadiri.com/docs/#styling), or draws a card you made yourself.
 - Works with the keyboard, screen readers, reduced motion, touch and right-to-left pages.
-- Can [leave the page bright](https://fraudenwp.github.io/followspot/docs/#without-the-dark) and usable, for tips that should not stop anyone.
-- Comes with [devtools](https://fraudenwp.github.io/followspot/docs/#devtools) that find steps whose target is gone.
+- Can [leave the page bright](https://followspot.omeryahyadiri.com/docs/#without-the-dark) and usable, for tips that should not stop anyone.
+- Comes with [devtools](https://followspot.omeryahyadiri.com/docs/#devtools) that find steps whose target is gone.
 
-All options are in the [guide](https://fraudenwp.github.io/followspot/docs/). There are also pages on moving from [React Joyride](https://fraudenwp.github.io/followspot/docs/from-joyride/) and [Shepherd.js](https://fraudenwp.github.io/followspot/docs/from-shepherd/).
+All options are in the [guide](https://followspot.omeryahyadiri.com/docs/). There are also pages on moving from [React Joyride](https://followspot.omeryahyadiri.com/docs/from-joyride/) and [Shepherd.js](https://followspot.omeryahyadiri.com/docs/from-shepherd/).
 
 ## Development
 

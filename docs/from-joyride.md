@@ -60,7 +60,7 @@ There is no `run` or `stepIndex` to keep in state. The provider knows which step
 | `targetWaitTimeout` | `wait` |
 | `width` | The same name, as a number. |
 | `isFixed` | Not needed. Fixed and sticky targets are noticed. |
-| `skipBeacon` (`disableBeacon`) | Not needed. A tour has no beacons. For a dot that waits on the page, see [Hints](https://fraudenwp.github.io/followspot/docs/#hints). |
+| `skipBeacon` (`disableBeacon`) | Not needed. A tour has no beacons. For a dot that waits on the page, see [Hints](https://followspot.omeryahyadiri.com/docs/#hints). |
 
 When a target is missing, Joyride goes on to the next step. followspot waits three seconds and then shows the card in the middle of the screen. Set `optional: true` on steps that should be left out instead.
 
@@ -78,7 +78,7 @@ When a target is missing, Joyride goes on to the next step. followspot waits thr
 | `overlayClickAction` (`disableOverlayClose`) | `outside`: `"ignore"` (default), `"close"` or `"next"`. |
 | `dismissKeyAction` (`disableCloseOnEsc`) | Escape ends the tour. `keyboard={false}` turns off all keys. |
 | `locale` | `labels`: `{ next, back, done, skip, close }` |
-| `styles`, `primaryColor`, `overlayColor` | [CSS variables](https://fraudenwp.github.io/followspot/docs/#styling) |
+| `styles`, `primaryColor`, `overlayColor` | [CSS variables](https://followspot.omeryahyadiri.com/docs/#styling) |
 | `zIndex` | Not needed. The tour is in the browser's top layer. |
 | `tooltipComponent` | `card`. It gets `step`, `next`, `prev`, `isLast` and so on, and you attach them to your own buttons. |
 
@@ -86,6 +86,6 @@ A `data` field is not needed. Put any extra fields on the step, and read them fr
 
 ## What you can delete
 
-- The code that keeps `stepIndex` and moves the user to another route. Give the step a `route` and pass `navigate`, see [Tours across pages](https://fraudenwp.github.io/followspot/docs/#tours-across-pages).
+- The code that keeps `stepIndex` and moves the user to another route. Give the step a `route` and pass `navigate`, see [Tours across pages](https://followspot.omeryahyadiri.com/docs/#tours-across-pages).
 - The `localStorage` flag that says the tour was seen. That is what `remember` is for.
 - Timeouts that wait for a menu or a page to load. The light stays where it is until the target is there.

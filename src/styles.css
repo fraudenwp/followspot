@@ -105,9 +105,10 @@
 .fs-hand { position: absolute; inset: 0; pointer-events: none; transition: opacity 0.3s; }
 .fs-hand.fs-gone { opacity: 0; }
 .fs-hand svg, .fs-hand i { position: absolute; top: 0; left: 0; }
-.fs-hand svg { width: 34px; height: 34px; overflow: visible; transform-origin: 3px 3px; transition: scale 0.12s; filter: drop-shadow(0 4px 7px rgb(0 0 0 / 0.4)); }
-.fs-hand path { fill: #14161c; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; }
-.fs-hand.fs-down svg { scale: 0.78; }
+.fs-hand svg { width: 34px; height: 34px; overflow: visible; transform-origin: 3px 3px; filter: drop-shadow(0 4px 7px rgb(0 0 0 / 0.4)); }
+/* Not on the svg: scale comes after its transform there, and would shrink the way it has travelled too. */
+.fs-hand path { fill: #14161c; stroke: #fff; stroke-width: 1.6; stroke-linejoin: round; transform-origin: 2px 2px; transition: scale 0.12s; }
+.fs-hand.fs-down path { scale: 0.78; }
 .fs-hand i { width: 60px; height: 60px; margin: -30px; border-radius: 50%; border: 3px solid #fff; opacity: 0; }
 .fs-foot button {
   font: inherit; font-size: 14px; font-weight: 560; height: 36px; padding: 0 15px; border: 0; border-radius: 10px;
