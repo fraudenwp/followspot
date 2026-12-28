@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- While the light splits for `also`, and wherever lights overlap, they share one outline. Their rings used to cross each other for a few frames, with a flash in the first one.
+
 ## 0.14.4
 
 - With `camera`, the light no longer lands beside its target on pages that do not scroll, in browsers whose scrollbars take up space.

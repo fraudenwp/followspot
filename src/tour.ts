@@ -1394,7 +1394,7 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
       : `<div class="fs-foot"><div class="fs-count"></div>
           <button type="button" class="fs-back"></button><button type="button" class="fs-next"></button></div>
         <button type="button" class="fs-close"><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg></button>`;
-    root.innerHTML = `<svg class="fs-dim" aria-hidden="true"><path fill-rule="evenodd"/></svg><div class="fs-blur" aria-hidden="true"></div><div class="fs-rays" aria-hidden="true"></div><div class="fs-ring"></div>
+    root.innerHTML = `<svg class="fs-dim" aria-hidden="true"><g><path fill-rule="evenodd"/></g></svg><div class="fs-blur" aria-hidden="true"></div><div class="fs-rays" aria-hidden="true"></div><div class="fs-ring"></div>
       <div class="fs-card" role="dialog" tabindex="-1">
         <div class="fs-panes" aria-live="polite"></div>${footer}
       </div>
@@ -1405,6 +1405,10 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
     const q = <T extends HTMLElement>(s: string) => root.querySelector<T>(s)!;
     const dimEl = root.querySelector<SVGPathElement>(".fs-dim path")!;
     const id = `fs-cut-${ids++}`;
+    // While there are several lights they share one outline, drawn around all of them together.
+    const dark = dimEl.parentElement!;
+    dark.insertAdjacentHTML("beforeend", `<clipPath id="${id}"><path clip-rule="evenodd"/></clipPath><g class="fs-line" clip-path="url(#${id})"><path/><path/></g>`);
+    const [whole, ...lines] = dark.querySelectorAll("clipPath path, .fs-line path");
     const [ring, cardEl, panes] = [q(".fs-ring"), q(".fs-card"), q(".fs-panes")];
     const foot = root.querySelector<HTMLElement>(".fs-foot");
     const next = root.querySelector<HTMLButtonElement>(".fs-next");
@@ -1552,11 +1556,20 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
       demo[0]!.onfinish = act;
     };
 
-    const cutOut = (h: Box) => {
+    const outline = (h: Box) => {
       const { r } = h;
       const a = (dx: number, dy: number) => `a${r} ${r} 0 0 1 ${dx} ${dy}`;
-      return `M0 0H${innerWidth}V${innerHeight}H0Z M${h.x - h.w / 2 + r} ${h.y - h.h / 2}h${h.w - 2 * r}${a(r, r)}v${h.h - 2 * r}${a(-r, r)}h${2 * r - h.w}${a(-r, -r)}v${2 * r - h.h}${a(r, -r)}z`;
+      return `M${h.x - h.w / 2 + r} ${h.y - h.h / 2}h${h.w - 2 * r}${a(r, r)}v${h.h - 2 * r}${a(-r, r)}h${2 * r - h.w}${a(-r, -r)}v${2 * r - h.h}${a(r, -r)}z`;
     };
+    const cutOut = (h: Box) => `M0 0H${innerWidth}V${innerHeight}H0Z ${outline(h)}`;
+    /** How much of a light the others cover, added up. */
+    const covered = (h: Box, all: Box[]) => all.reduce((sum, o) => {
+      const [w, t] = (["x", "y"] as const).map((k, n) => {
+        const s = (["w", "h"] as const)[n]!;
+        return Math.max(0, Math.min(h[k] + h[s] / 2, o[k] + o[s] / 2) - Math.max(h[k] - h[s] / 2, o[k] - o[s] / 2));
+      });
+      return o === h ? sum : sum + (w! * t!) / Math.max(1, h.w * h.h);
+    }, 0);
     const drawRing = (node: HTMLElement, h: Box, alpha: number) => {
       node.style.cssText = `opacity:${Math.min(h.w, h.h) > 1 ? alpha : 0};width:${h.w}px;height:${h.h}px;border-radius:${h.r}px;transform:translate(${h.x - h.w / 2}px,${h.y - h.h / 2}px)`;
     };
@@ -1595,14 +1608,14 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
         cut.path.setAttribute("clip-rule", "evenodd");
         cut.clip.append(cut.path);
         cut.group.setAttribute("clip-path", `url(#${cut.clip.id})`);
-        dimEl.before(cut.group);
-        cut.group.append(cut.clip, dimEl);
+        dark.before(cut.group);
+        cut.group.append(cut.clip, dark);
         cardEl.before(cut.ring);
         cuts.push(cut);
       }
       while (cuts.length > count) {
         const cut = cuts.pop()!;
-        cut.group.replaceWith(dimEl);
+        cut.group.replaceWith(dark);
         cut.ring.remove();
       }
     }
@@ -1763,18 +1776,29 @@ export function createTour<S extends Anchor>(options: TourOptions<S>): Tour<S> {
         if (!isReady(root)) this.raise(el);
         dimEl.style.opacity = `${darkness}`;
         dimEl.setAttribute("d", cutOut(h));
-        drawRing(ring, h, alpha);
+        const all = [h, ...more];
+        // Lights on top of each other would add up to a flash.
+        drawRing(ring, h, alpha / (1 + covered(h, all)));
         if (cuts.length !== more.length) setCuts(more.length);
+        root.classList.toggle("fs-split", !!more.length);
+        if (more.length) {
+          whole!.setAttribute("d", cutOut(h));
+          const around = all.filter((b) => Math.min(b.w, b.h) > 1).map(outline).join(" ");
+          for (const line of lines) {
+            line.setAttribute("d", around);
+            line.setAttribute("opacity", `${alpha}`);
+          }
+        }
         cuts.forEach((cut, n) => {
           cut.path.setAttribute("d", cutOut(more[n]!));
-          drawRing(cut.ring, more[n]!, alpha);
+          drawRing(cut.ring, more[n]!, alpha / (1 + covered(more[n]!, all)));
         });
         blur.hidden = !camera?.blurs || !setting("camera");
         if (!blur.hidden) {
-          blur.style.clipPath = `path(evenodd, "${[h, ...more].map((b, n) => cutOut(b).slice(n && cutOut(b).indexOf("M", 1))).join(" ")}")`;
+          blur.style.clipPath = `path(evenodd, "${[cutOut(h), ...more.map(outline)].join(" ")}")`;
           blur.style.opacity = `${darkness}`;
         }
-        if (!rays.hidden) drawRays([h, ...more], darkness);
+        if (!rays.hidden) drawRays(all, darkness);
         from = { x: c.x - h.x, y: c.y - h.y };
         cursor.style.transform = `translate(${h.x}px,${h.y}px)`;
         const scale = calm() ? 1 : 0.5 + 0.5 * grow;

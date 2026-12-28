@@ -39,12 +39,18 @@
 .fs-root *, .fs-root { box-sizing: border-box; }
 .fs-dim { position: absolute; inset: 0; width: 100%; height: 100%; }
 .fs-dim path { fill: var(--fs-dim); pointer-events: auto; }
+.fs-dim .fs-line { display: none; }
+.fs-split .fs-dim .fs-line { display: inline; }
+/* Only the outer half of a line is seen. */
+.fs-dim .fs-line path { fill: none; pointer-events: none; stroke: rgb(255 255 255 / 0.5); stroke-width: 2px; }
+.fs-dim .fs-line path:first-child { stroke: none; }
 .fs-blur { position: absolute; inset: 0; backdrop-filter: blur(3px); }
 .fs-blur[hidden] { display: none; }
 .fs-ring {
   position: absolute; top: 0; left: 0; contain: strict; overflow: visible;
   box-shadow: 0 0 0 1px rgb(255 255 255 / 0.5), 0 0 44px 2px rgb(255 255 255 / 0.2);
 }
+.fs-split .fs-ring { box-shadow: 0 0 44px 2px rgb(255 255 255 / 0.2); }
 .fs-rays { mix-blend-mode: screen; mask-image: linear-gradient(#000, rgb(0 0 0 / 0.45)); }
 .fs-rays, .fs-rays b, .fs-rays i { position: absolute; inset: 0; }
 .fs-rays[hidden], .fs-rays b[hidden] { display: none; }
@@ -59,6 +65,9 @@
 .fs-locked .fs-ring { pointer-events: auto; }
 .fs-open .fs-dim path { pointer-events: none; }
 .fs-open .fs-ring { box-shadow: 0 0 0 2px var(--fs-accent), 0 0 0 7px color-mix(in srgb, var(--fs-accent) 18%, transparent); }
+.fs-open.fs-split .fs-ring { box-shadow: none; }
+.fs-open .fs-dim .fs-line path { stroke: var(--fs-accent); stroke-width: 4px; }
+.fs-open .fs-dim .fs-line path:first-child { stroke: color-mix(in srgb, var(--fs-accent) 18%, transparent); stroke-width: 14px; }
 .fs-open.fs-pulse .fs-ring::before, .fs-open.fs-pulse .fs-ring::after { border-color: var(--fs-accent); }
 .fs-card {
   touch-action: pan-y;

@@ -37,11 +37,14 @@ test("the light splits to reach more elements and closes up again", async ({ pag
     window.tour.speed = 0.2;
     window.tour.next();
     await new Promise(requestAnimationFrame);
-    const [a, b] = [...document.querySelectorAll(".fs-ring")].map((n) => n.getBoundingClientRect());
+    const rings = [...document.querySelectorAll<HTMLElement>(".fs-ring")];
+    const [a, b] = rings.map((n) => n.getBoundingClientRect());
     window.tour.speed = 1;
-    return Math.hypot(a!.x - b!.x, a!.y - b!.y);
+    return { apart: Math.hypot(a!.x - b!.x, a!.y - b!.y), glow: rings.reduce((sum, n) => sum + Number(n.style.opacity), 0) };
   });
-  expect(born).toBeLessThan(60);
+  expect(born.apart).toBeLessThan(60);
+  // Three lights in one place are not three times as bright.
+  expect(born.glow).toBeLessThan(2);
   await settled(page, "#late");
   await settled(page, "#avatar", 1);
   await settled(page, "#create", 2);
@@ -62,6 +65,40 @@ test("overlapping lights stay lit where they cross", async ({ page }) => {
   await settled(page, "#late");
   await settled(page, "#late strong", 1);
   expect(await hit(page, "#late strong")).toBe(true);
+});
+
+test("overlapping lights share one outline", async ({ page }) => {
+  await page.evaluate(() => {
+    document.body.innerHTML = `<style>:root { --fs-accent: #f00 }</style>
+      <div id="a" style="position: fixed; left: 40px; top: 40px; width: 120px; height: 80px"></div>
+      <div id="b" style="position: fixed; left: 100px; top: 80px; width: 120px; height: 80px"></div>`;
+    window.tour = window.createTour({ dim: false, steps: [{ target: "#a", also: ["#b"], title: "One", content: "" }] });
+    window.tour.start();
+  });
+  await settled(page, "#a");
+  await settled(page, "#b", 1);
+  await page.waitForTimeout(500);
+  const shot = (await page.screenshot({ scale: "css" })).toString("base64");
+  const red = await page.evaluate(async (data) => {
+    const image = new Image();
+    image.src = `data:image/png;base64,${data}`;
+    await image.decode();
+    const canvas = document.createElement("canvas");
+    [canvas.width, canvas.height] = [image.width, image.height];
+    const pen = canvas.getContext("2d")!;
+    pen.drawImage(image, 0, 0);
+    /** Strongly red pixels in a box. */
+    return [[92, 72, 76, 56], [28, 60, 8, 40], [224, 100, 8, 40]].map(([x, y, w, h]) => {
+      const { data } = pen.getImageData(x!, y!, w!, h!);
+      let n = 0;
+      for (let i = 0; i < data.length; i += 4) if (data[i]! > 200 && data[i + 1]! < 100) n++;
+      return n;
+    });
+  }, shot);
+  // Nothing where they cross, a line on the outside of each.
+  expect(red[0]).toBe(0);
+  expect(red[1]).toBeGreaterThan(40);
+  expect(red[2]).toBeGreaterThan(40);
 });
 
 test("the pointer shows the click but does not make it", async ({ page }) => {
