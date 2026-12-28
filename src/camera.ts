@@ -21,7 +21,7 @@ const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v
  */
 export function createCamera() {
   const { body, documentElement: html } = document;
-  const own = { transform: body.style.transform, origin: body.style.transformOrigin, change: body.style.willChange, overflow: html.style.overflowX };
+  const own = { transform: body.style.transform, origin: body.style.transformOrigin, change: body.style.willChange, overflowX: html.style.overflowX, overflowY: html.style.overflowY };
   const view = { x: new Spring(), y: new Spring(), z: new Spring(1) };
   const lean = { x: new Spring(), y: new Spring(), back: new Spring() };
   const flat = body.getElementsByTagName("*").length > CROWDED;
@@ -30,6 +30,9 @@ export function createCamera() {
   let now: View = { x: 0, y: 0, z: 1 };
 
   const pinned = createPins(body);
+  const page = document.scrollingElement ?? html;
+  const always = getComputedStyle(html).overflowY === "scroll";
+  let short = false;
   html.style.overflowX = "clip";
   // Chrome on Android makes the screen as wide as what sticks out, unless the page cannot be zoomed out.
   const meta = document.querySelector<HTMLMetaElement>("meta[name=viewport]");
@@ -49,6 +52,11 @@ export function createCamera() {
       pinned.update();
       body.style.transform = "scale(1)";
       pinned.put();
+      // Zoomed in, a page that fits the window would get a scrollbar, and be narrower than it was just measured.
+      const fits = !always && page.scrollHeight <= page.clientHeight;
+      if (fits === short) return;
+      short = fits;
+      html.style.overflowY = fits ? "hidden" : own.overflowY;
     },
     /** The shot for a box, with room for the card underneath. */
     frame(b: Box, card: { w: number; h: number }): View {
@@ -105,7 +113,8 @@ export function createCamera() {
     landed: () => Math.abs(now.z - 1) < 0.002 && Math.hypot(now.x, now.y) < 0.5 && !tilted(),
     remove() {
       Object.assign(body.style, { transform: own.transform, transformOrigin: own.origin, willChange: own.change });
-      html.style.overflowX = own.overflow;
+      html.style.overflowX = own.overflowX;
+      html.style.overflowY = own.overflowY;
       if (meta) meta.content = scale!;
       pinned.remove();
     },

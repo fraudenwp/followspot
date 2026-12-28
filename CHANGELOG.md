@@ -1,5 +1,9 @@
 # Changelog
 
+## Unreleased
+
+- With `camera`, the light no longer lands beside its target on pages that do not scroll, in browsers whose scrollbars take up space.
+
 ## 0.14.3
 
 - Pressing Next again while missing `optional` steps are skipped no longer starts the search over.
